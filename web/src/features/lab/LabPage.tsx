@@ -31,7 +31,7 @@ import { ScriptedOrdersEditor } from './ScriptedOrdersEditor';
 import { buildSections, startingConfig } from './fields';
 import type { Field, Section } from './fields';
 import { collectProblems } from './problems';
-import { jobStages, jobView } from './progress';
+import { jobStages, jobView, runReadiness } from './progress';
 import type { Job, JobView } from './progress';
 import {
   ROLE_LABEL,
@@ -599,6 +599,8 @@ export default function LabPage() {
   const notReady = !ready ? 'Loading\u2026' : blocked ? 'Fix the problems listed above first.' : submitting !== null ? 'Submitting\u2026' : null;
 
   const view = submission ? jobView(submission.result, job) : null;
+  // The summary reports the job only while the form still holds the submitted configuration.
+  const readiness = runReadiness(problemCount, view && submission?.configKey === JSON.stringify(config) ? view.phase : null);
 
   const active = advancedSections.find((s) => s.id === activeSection) ?? advancedSections[0] ?? null;
   const latencyModel = changeValue(fieldsById.get('execution.order_latency.type'), JSON.stringify(config?.execution.order_latency.type ?? null));
@@ -1205,9 +1207,16 @@ export default function LabPage() {
           {originChanges.length > 4 ? <li>{`+${originChanges.length - 4} more`}</li> : null}
         </ul>
       ) : null}
-      <p className={blocked ? 'lab-summary-state lab-summary-bad' : 'lab-summary-state lab-summary-ok'}>
-        {blocked ? <TriangleAlert size={16} aria-hidden="true" /> : <Check size={16} strokeWidth={3} aria-hidden="true" />}
-        {blocked ? `${problemCount} thing${problemCount === 1 ? '' : 's'} to fix` : 'Ready to run'}
+      <p
+        className={readiness.state === 'blocked' || readiness.state === 'failed' ? 'lab-summary-state lab-summary-bad' : 'lab-summary-state lab-summary-ok'}
+        data-testid="lab-readiness"
+      >
+        {readiness.state === 'blocked' || readiness.state === 'failed' ? (
+          <TriangleAlert size={16} aria-hidden="true" />
+        ) : (
+          <Check size={16} strokeWidth={3} aria-hidden="true" />
+        )}
+        {readiness.status}
       </p>
       <button type="button" className="btn-primary lab-summary-go" onClick={blocked ? jumpToProblem : () => scrollToStep(STEP_RUN)}>
         {blocked ? 'Fix the first problem' : 'Go to Run'}
