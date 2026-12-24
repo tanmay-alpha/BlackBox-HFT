@@ -20,17 +20,16 @@ import {
 } from 'lucide-react';
 
 import { BasisLegend, ErrorBox } from '../components/ui';
-import { GLOSSARY } from '../components/glossary';
 import { fmtClock } from '../components/fmt';
 import { AccessProvider, useAccess } from './access';
 import { AnnounceContext } from './announce';
 import { Dialog } from './Dialog';
 import { CommandPalette, type PaletteCommand } from './CommandPalette';
-import { HelpDialog } from './HelpDialog';
+import { HelpDialog, glossaryEntries } from './HelpDialog';
 import { HealthProvider } from './health';
 import { InspectorProvider, useInspectorContent } from './inspector';
 import { paths } from './paths';
-import { SettingsProvider, useSettings } from './settings';
+import { SettingsProvider, useDetail, useSettings } from './settings';
 import { StatusBar } from './StatusBar';
 import { MORE_WORKSPACES, PRIMARY_WORKSPACES, WORKSPACES, workspaceFor, type WorkspaceDef } from './workspaces';
 import { WorkspaceLoading } from './Workspace';
@@ -175,7 +174,7 @@ function AccessChip() {
           onClick={access.openKeyDialog}
         >
           <span className="chip-dot" aria-hidden="true" />
-          <span className="chip-text">{w.workspace.name}</span>
+          <span className="chip-text">Signed in {'\u00b7'} {w.workspace.name}</span>
         </button>
         <button type="button" className="btn-ghost btn-sm topbar-signin" onClick={access.signOut}>
           Sign out
@@ -220,8 +219,15 @@ function TopBar({
   onInspector: () => void;
 }) {
   const crumbs = useBreadcrumb();
+  const detail = useDetail();
+  const hasContent = useInspectorContent() !== null;
+  // Simple mode shows the inspector toggle only when the page has something to inspect (or it is open).
+  const showInspector = detail === 'detailed' || hasContent || inspectorOpen;
   return (
     <header className="topbar">
+      <Link to={paths.home()} className="brand-mobile" aria-label="BlackBox HFT simulator, home">
+        <span className="brand-mark" aria-hidden="true" />
+      </Link>
       <NavMenu />
       <Link to={paths.home()} className="brand" aria-label="BlackBox HFT simulator, home">
         <span className="brand-mark" aria-hidden="true" />
@@ -250,16 +256,18 @@ function TopBar({
       <DetailToggle className="topbar-detail" />
       <AccessChip />
       <span className="topbar-quiet">
-        <button
-          type="button"
-          className="btn-icon btn-ghost topbar-inspector"
-          aria-pressed={inspectorOpen}
-          aria-label="Inspector"
-          title="Show or hide the inspector: details of the selected item and the glossary (i)"
-          onClick={onInspector}
-        >
-          {inspectorOpen ? <PanelRightClose {...ICON} /> : <PanelRightOpen {...ICON} />}
-        </button>
+        {showInspector ? (
+          <button
+            type="button"
+            className="btn-icon btn-ghost topbar-inspector"
+            aria-pressed={inspectorOpen}
+            aria-label="Inspector"
+            title="Show or hide the inspector: details of the selected item and the glossary (i)"
+            onClick={onInspector}
+          >
+            {inspectorOpen ? <PanelRightClose {...ICON} /> : <PanelRightOpen {...ICON} />}
+          </button>
+        ) : null}
         <button type="button" className="btn-icon btn-ghost" aria-label="Help, shortcuts and settings" title="Help, shortcuts and settings (?)" onClick={onHelp}>
           <CircleHelp {...ICON} />
         </button>
@@ -334,7 +342,7 @@ function NavMenu() {
     <>
       <button type="button" className="nav-menu-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         <Menu {...ICON} />
-        <span>{current?.name ?? 'Menu'}</span>
+        <span>{current?.short ?? 'Menu'}</span>
       </button>
       <Dialog open={open} onClose={close} title="Menu" className="sheet nav-sheet">
         <nav aria-label="Workspaces">
@@ -401,16 +409,21 @@ function Rail() {
 
 function InspectorBody() {
   const content = useInspectorContent();
+  const detail = useDetail();
   return content ? (
     content.body
   ) : (
     <div className="col">
       <p className="note">Select a row or a chart marker to see its details here.</p>
-      <h3 className="inspector-heading">Evidence bases</h3>
-      <BasisLegend />
+      {detail === 'detailed' ? (
+        <>
+          <h3 className="inspector-heading">Evidence bases</h3>
+          <BasisLegend />
+        </>
+      ) : null}
       <h3 className="inspector-heading">Glossary</h3>
       <dl className="glossary">
-        {Object.values(GLOSSARY).map((g) => (
+        {glossaryEntries(detail).map((g) => (
           <div key={g.term} className="glossary-entry">
             <dt>{g.term}</dt>
             <dd>{g.definition}</dd>

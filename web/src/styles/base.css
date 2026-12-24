@@ -32,11 +32,16 @@ body {
   font-size: var(--text-sm);
   line-height: var(--lh-sm);
   font-weight: 400;
-  font-feature-settings: 'cv11', 'ss03';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-variant-numeric: tabular-nums;
   text-rendering: optimizeLegibility;
+}
+
+/* Figures that line up (table cells, KPI values, counters) are tabular. Not the whole page: Inter's
+   tabular feature also widens the hyphen, which put visible gaps in words like "read-only". */
+:is(td, th).num,
+time {
+  font-variant-numeric: tabular-nums;
 }
 
 h1,
@@ -371,7 +376,7 @@ dd {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--sp-10) var(--sp-8) var(--sp-16);
+  padding: var(--sp-10) var(--gutter) var(--sp-16);
 }
 
 .page-narrow {
@@ -397,7 +402,7 @@ dd {
   .page,
   .page-narrow {
     gap: var(--sp-6);
-    padding: var(--sp-6) var(--sp-4) var(--sp-10);
+    padding: var(--sp-6) var(--gutter) var(--sp-10);
   }
 }
 

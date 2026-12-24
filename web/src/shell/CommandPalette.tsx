@@ -8,6 +8,8 @@ import { useNavigate } from 'react-router-dom';
 
 import { api } from '../api/client';
 import type { DatasetSummary, Run } from '../api/model';
+import { strategyName } from '../components/describe';
+import { runLabelText, useDemoTitles } from '../components/labels';
 import { Dialog } from './Dialog';
 import { paths } from './paths';
 import { WORKSPACES } from './workspaces';
@@ -45,6 +47,7 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
   const [active, setActive] = useState(0);
   const [datasets, setDatasets] = useState<DatasetSummary[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
+  const titles = useDemoTitles();
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -65,19 +68,20 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
       ...WORKSPACES.map((w) => ({ id: `ws-${w.id}`, group: 'Go to', label: w.name, hint: `${w.blurb} \u00b7 g ${w.chord}`, run: go(w.path) })),
-      ...datasets.map((d) => ({ id: `ds-${d.id}`, group: 'Datasets', label: d.id, hint: `${d.kind} ${d.title}`, run: go(paths.dataset(d.id)) })),
+      ...datasets.map((d) => ({ id: `ds-${d.id}`, group: 'Datasets', label: d.title, hint: d.id, run: go(paths.dataset(d.id)) })),
+      // Human labels first; the short run id stays in the hint so it can still be searched.
       ...runs.map((r) => ({
         id: `run-${r.run_id}`,
-        group: 'Runs',
-        label: `${r.run_id.slice(0, 12)} ${r.label ?? ''}`,
-        hint: r.strategy_kind ?? undefined,
+        group: 'Results',
+        label: r.label ? runLabelText(r.label, titles) : `Run ${r.run_id.slice(0, 12)}`,
+        hint: `${strategyName(r.strategy_kind)} \u00b7 ${r.run_id.slice(0, 12)}`,
         run: go(paths.run(r.run_id)),
       })),
       ...commands.map((c) => ({ id: `cmd-${c.id}`, group: 'Commands', label: c.label, hint: c.hint, run: c.run })),
     ];
     return query.trim() === '' ? all : all.filter((it) => matches(`${it.label} ${it.hint ?? ''}`, query));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [datasets, runs, commands, query]);
+  }, [datasets, runs, titles, commands, query]);
 
   const choose = (it: Item | undefined) => {
     if (!it) return;
@@ -139,7 +143,7 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
                 onClick={() => choose(it)}
               >
                 <span className="palette-label">{it.label}</span>
-                {it.hint ? <span className="palette-hint mono">{it.hint}</span> : null}
+                {it.hint ? <span className="palette-hint">{it.hint}</span> : null}
               </div>
             </li>
           );

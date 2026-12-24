@@ -168,7 +168,7 @@ function KeyDialog({ open, onClose, onAccepted }: { open: boolean; onClose: () =
   };
 
   return (
-    <Dialog open={open} onClose={onClose} title="Research access" className="key-dialog">
+    <Dialog open={open} onClose={onClose} title="Sign in with API key" className="key-dialog">
       <form
         className="col"
         onSubmit={(e) => {
@@ -177,9 +177,8 @@ function KeyDialog({ open, onClose, onAccepted }: { open: boolean; onClose: () =
         }}
       >
         <p id={hintId}>
-          Paste an API key to create experiments, run sweeps and cancel jobs. The key is kept in this browser tab only
-          (sessionStorage) and is sent to the BlackBox API with each request. It is never put in a URL or saved to disk by
-          this page.
+          Paste an API key to run your own simulations, sweeps and comparisons. The key is kept only in this browser tab: it
+          is sent to the BlackBox server with each request, never put in a link, and forgotten when you close the tab.
         </p>
         <label htmlFor={inputId}>API key</label>
         <div className="row">
@@ -204,7 +203,7 @@ function KeyDialog({ open, onClose, onAccepted }: { open: boolean; onClose: () =
             Cancel
           </button>
           <button type="submit" className="btn-primary" disabled={pending || value.trim() === ''}>
-            {pending ? 'Checking\u2026' : 'Use key'}
+            {pending ? 'Checking\u2026' : 'Sign in'}
           </button>
         </div>
       </form>

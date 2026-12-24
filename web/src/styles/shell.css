@@ -219,7 +219,7 @@
 }
 
 .chip-text {
-  max-width: 18ch;
+  max-width: 30ch;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -485,7 +485,7 @@
 .ws-toolbar {
   flex: none;
   min-height: var(--h-toolbar);
-  padding: var(--sp-2) var(--sp-6);
+  padding: var(--sp-2) var(--gutter);
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-0);
 }
@@ -514,7 +514,7 @@
 
 .ws-body-scroll > .col,
 .ws-stack {
-  padding: var(--sp-6);
+  padding: var(--sp-6) var(--gutter);
 }
 
 /* Loading frame: a spinner and a quiet skeleton of a page. */
@@ -524,7 +524,7 @@
   gap: var(--sp-4);
   max-width: 1200px;
   margin: 0 auto;
-  padding: var(--sp-10) var(--sp-8);
+  padding: var(--sp-10) var(--gutter);
 }
 
 .skeleton {
@@ -1346,6 +1346,18 @@
   font-size: var(--text-md);
 }
 
+/* A checkbox and its sentence on one row; a long sentence wraps beside the box, not under it. */
+.help-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.help-check > input {
+  flex: none;
+  margin-top: 2px;
+}
+
 .help-keys th {
   width: 200px;
 }
@@ -1621,8 +1633,17 @@
   }
 }
 
-.nav-menu-button {
+.nav-menu-button,
+.brand-mobile {
   display: none;
+}
+
+/* Wide screens: the access group keeps one width signed in or out, so the search box never moves. */
+@media (min-width: 1280px) {
+  .access-chip-group {
+    justify-content: flex-end;
+    width: 300px;
+  }
 }
 
 @media (max-width: 959px) {
@@ -1676,7 +1697,7 @@
   }
 
   .ws-toolbar {
-    padding: var(--sp-2) var(--sp-4);
+    padding: var(--sp-2) var(--gutter);
   }
 
   /* Detailed status bar: one 40 px line (API, worker state, simulated + "Research only") and a
@@ -1874,6 +1895,19 @@
 }
 
 @media (max-width: 599px) {
+  .brand-mobile {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--h-touch);
+    height: var(--h-touch);
+  }
+
+  .brand-mobile:hover {
+    text-decoration: none;
+  }
+
   .brand-name,
   .topbar .brand,
   .topbar-signin,
@@ -1921,11 +1955,11 @@
 
   .ws-body-scroll > .col,
   .ws-stack {
-    padding: var(--sp-4);
+    padding: var(--sp-4) var(--gutter);
   }
 
   .ws-loading {
-    padding: var(--sp-6) var(--sp-4);
+    padding: var(--sp-6) var(--gutter);
   }
 
   .panel-head {
@@ -2001,6 +2035,7 @@
     min-height: var(--h-touch);
   }
 
+  .topbar .chip,
   .seg-item,
   .btn-sm {
     min-height: var(--h-touch);

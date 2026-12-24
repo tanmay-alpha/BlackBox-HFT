@@ -112,9 +112,10 @@ export function workerStateWord(label: string): string {
 
 /** The plain one-line state of the connection, for the simple status bar. */
 function plainPhase(phase: ApiPhase, research: boolean): string {
-  if (phase === 'ok') return research ? 'Connected' : 'Live demo';
-  if (phase === 'waking') return 'Waking up the server\u2026';
-  if (phase === 'unreachable') return 'Offline';
+  const server = research ? 'Server' : 'Demo server';
+  if (phase === 'ok') return `${server} online`;
+  if (phase === 'waking') return `Waking up the ${server.toLowerCase()}\u2026`;
+  if (phase === 'unreachable') return `${server} offline`;
   return 'Connecting\u2026';
 }
 
@@ -178,8 +179,17 @@ export function StatusBar({ announce }: { announce: (message: string) => void })
   const worker = s ? workerHealth(s, h.checkedAt, now.getTime()) : null;
   const utc = `${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}:${pad2(now.getUTCSeconds())} UTC`;
   const w = access.whoami;
-  const mode =
-    access.mode === 'research' && w
+  const research = access.mode === 'research';
+  // Simple mode uses the header chip's words; detailed keeps the compact technical form.
+  const mode = simple
+    ? research && w
+      ? `Signed in \u00b7 ${w.workspace.name}`
+      : access.mode === 'demo'
+        ? 'Demo mode (read-only)'
+        : access.loading
+          ? 'Checking access\u2026'
+          : 'Access unknown'
+    : research && w
       ? `RESEARCH \u00b7 ${w.key?.display_prefix ?? ''} \u00b7 ${w.workspace.slug}`
       : access.mode === 'demo'
         ? 'DEMO read-only'
@@ -233,6 +243,7 @@ export function StatusBar({ announce }: { announce: (message: string) => void })
       type="button"
       className="sb-seg sb-mode sb-detail"
       data-testid="sb-mode"
+      data-access={access.mode}
       title={access.mode === 'research' ? 'Research access. Activate to change the key.' : 'Public demo workspace, read-only. Activate to enter an API key.'}
       onClick={access.openKeyDialog}
     >
@@ -255,7 +266,7 @@ export function StatusBar({ announce }: { announce: (message: string) => void })
       <footer ref={footer} className="statusbar sb-simple" aria-label="Status">
         <button type="button" className={`sb-seg sb-api sb-${tone}`} title={apiTitle} onClick={h.retry}>
           <span className="sb-dot" aria-hidden="true" />
-          {plainPhase(h.phase, access.mode === 'research')}
+          {plainPhase(h.phase, research)}
           {h.phase === 'waking' ? <span className="num sb-elapsed">{` ${elapsed} s`}</span> : null}
         </button>
         <span className="sb-note" role="note" title={RESEARCH_BANNER}>
@@ -279,7 +290,8 @@ export function StatusBar({ announce }: { announce: (message: string) => void })
           <dl className="kv sb-popover-list">
             <dt>Server</dt>
             <dd>
-              {h.phase === 'ok' ? `Connected${h.rttMs !== null ? ` \u00b7 ${h.rttMs} ms round trip` : ''}` : plainPhase(h.phase, false)}
+              {plainPhase(h.phase, research)}
+              {h.phase === 'ok' && h.rttMs !== null ? ` \u00b7 ${h.rttMs} ms round trip` : null}
               {h.phase === 'unreachable' && h.lastError ? ` (${h.lastError})` : null}
               {s?.status === 'draining' ? ' \u00b7 draining' : null}
             </dd>

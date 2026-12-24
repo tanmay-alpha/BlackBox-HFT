@@ -3,10 +3,10 @@
 
 import { BasisLegend } from '../components/ui';
 import { fmtBytes, fmtInt } from '../components/fmt';
-import { GLOSSARY } from '../components/glossary';
+import { GLOSSARY, type GlossaryEntry, type GlossaryKey } from '../components/glossary';
 import { Dialog } from './Dialog';
 import { useHealth } from './health';
-import { useSettings, type Density } from './settings';
+import { useSettings, type DetailLevel, type Density } from './settings';
 import { DENSITIES } from './Workspace';
 import { WORKSPACES } from './workspaces';
 
@@ -61,6 +61,24 @@ function KeyTable({ caption, rows }: { caption: string; rows: [string, string][]
   );
 }
 
+/** Evidence bases have their own legend; formula definitions are for the detailed view. */
+const TERM_KIND: Partial<Record<GlossaryKey, 'basis' | 'formula'>> = {
+  observed: 'basis',
+  modeled: 'basis',
+  derived: 'basis',
+  unobservable: 'basis',
+  markout: 'formula',
+  spread_capture: 'formula',
+  fill_ratio: 'formula',
+};
+
+/** The glossary as the help and the inspector list it: each term once, formulas only in detail. */
+export function glossaryEntries(detail: DetailLevel): GlossaryEntry[] {
+  return (Object.entries(GLOSSARY) as [GlossaryKey, GlossaryEntry][])
+    .filter(([k]) => TERM_KIND[k] !== 'basis' && (detail === 'detailed' || TERM_KIND[k] !== 'formula'))
+    .map(([, g]) => g);
+}
+
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { settings, update, density, setDensity } = useSettings();
   const { status } = useHealth();
@@ -89,17 +107,17 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             ))}
           </select>
         </label>
-        <label className="row">
+        <label className="help-check">
           <input type="checkbox" checked={settings.singleKeys} onChange={(e) => update({ singleKeys: e.target.checked })} />
-          Single-key shortcuts (?, g-chords, \, i, y). Never active while typing in a field.
+          <span>Single-key shortcuts (?, g-chords, \, i, y). Never active while typing in a field.</span>
         </label>
-        <label className="row">
+        <label className="help-check">
           <input
             type="checkbox"
             checked={settings.sidePalette === 'cvd'}
             onChange={(e) => update({ sidePalette: e.target.checked ? 'cvd' : 'default' })}
           />
-          Side colours: blue/orange (colour-vision-deficiency palette). Asks stay above bids and every row names its side.
+          <span>Side colours: blue/orange (colour-vision-deficiency palette). Asks stay above bids and every row names its side.</span>
         </label>
       </section>
       <section aria-labelledby="help-keys" className="help-section">
@@ -109,14 +127,16 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
         <KeyTable caption="Tables" rows={TABLE_KEYS} />
         <KeyTable caption="Time-axis views, while the chart has focus" rows={CHART_KEYS} />
       </section>
-      <section aria-labelledby="help-evidence" className="help-section">
-        <h3 id="help-evidence">Evidence bases</h3>
-        <BasisLegend />
-      </section>
+      {settings.detail === 'detailed' ? (
+        <section aria-labelledby="help-evidence" className="help-section">
+          <h3 id="help-evidence">Evidence bases</h3>
+          <BasisLegend />
+        </section>
+      ) : null}
       <section aria-labelledby="help-glossary" className="help-section">
         <h3 id="help-glossary">Glossary</h3>
-        <dl className="kv glossary">
-          {Object.values(GLOSSARY).map((g) => (
+        <dl className="glossary">
+          {glossaryEntries(settings.detail).map((g) => (
             <div key={g.term} className="glossary-entry">
               <dt>{g.term}</dt>
               <dd className="prose">{g.definition}</dd>

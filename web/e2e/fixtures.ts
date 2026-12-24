@@ -21,9 +21,9 @@ export async function shot(page: Page, name: string): Promise<void> {
 /** Enters the key through the access dialog and waits for RESEARCH mode. */
 export async function signIn(page: Page): Promise<void> {
   await page.getByTestId('access-badge').click();
-  const dialog = page.getByRole('dialog', { name: 'Research access' });
+  const dialog = page.getByRole('dialog', { name: 'Sign in with API key' });
   await dialog.getByLabel('API key').fill(researchKey());
-  await dialog.getByRole('button', { name: 'Use key' }).click();
+  await dialog.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('access-badge')).toHaveAttribute('data-access', 'research');
 }
 
