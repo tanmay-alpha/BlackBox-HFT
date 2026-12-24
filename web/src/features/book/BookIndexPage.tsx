@@ -15,6 +15,7 @@ import type { AsyncResult } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { runLabelText, useDemoTitles } from '../../components/labels';
 import { Workspace } from '../../shell/Workspace';
+import { strategyPhrase } from './strategyTitle';
 import './book.css';
 
 function Listing<T>({
@@ -62,11 +63,11 @@ function DatasetCard({ d }: { d: DatasetSummary }) {
 function RunCard({ r, titles }: { r: Run; titles: ReadonlyMap<string, string> }) {
   return (
     <Link className="card card-link book-card" to={paths.bookRun(r.run_id)}>
-      <span className="book-card-kicker">Simulated strategy · {r.dataset.id}</span>
-      <span className="book-card-title">Watch the {fmtDuration(r.interval_ns)} strategy trade</span>
-      <span className="muted book-card-sub">
-        {r.label ? runLabelText(r.label, titles) : strategyName(r.strategy_kind)}
+      <span className="book-card-kicker">Watch a simulated strategy trade · {r.dataset.id}</span>
+      <span className="book-card-title">
+        {r.config === null && r.label ? runLabelText(r.label, titles) : `Watch ${strategyPhrase(r.config)} trade`}
       </span>
+      {r.config !== null && r.label ? <span className="muted book-card-sub">{runLabelText(r.label, titles)}</span> : null}
       <span className="muted book-card-sub">
         {fmtInt(r.counts.orders)} orders · {fmtInt(r.counts.fills)} fills (orders that traded)
       </span>

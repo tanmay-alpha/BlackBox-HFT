@@ -49,6 +49,7 @@ import { BookModeRun } from '../replay/BookMode';
 import { frameIndexAt, seriesIndexAt } from '../replay/heatmap';
 import { parseSeconds, secondsText } from '../replay/seconds';
 import { RunContextLinks } from '../runs/RunContextLinks';
+import { strategyPhrase } from '../book/strategyTitle';
 import { EventLog, secondsLabel } from './EventLog';
 import { ordersRestingAt } from './overlay';
 import { TerminalHeatmap } from './TerminalHeatmap';
@@ -866,7 +867,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   const title = (
     <div className="term-intro">
       <h1 className="term-title">
-        Watching the {fmtDuration(run.config.strategy.interval_ns)} strategy trade
+        Watching {strategyPhrase(run.config)} trade
         <span className="term-title-sub">
           {' \u00b7 '}
           {run.label ? <span title={run.label}>{runLabelText(run.label, demoTitles)}</span> : <span className="mono">{runId}</span>}

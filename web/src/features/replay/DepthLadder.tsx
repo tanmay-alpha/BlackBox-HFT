@@ -56,7 +56,18 @@ export function DepthLadder({ frame, instrument, rows, caption, own }: DepthLadd
     if (!sc) return;
     const r = row.getBoundingClientRect();
     const s = sc.getBoundingClientRect();
-    sc.scrollTop += r.top + r.height / 2 - (s.top + s.height / 2);
+    const target = sc.scrollTop + r.top + r.height / 2 - (s.top + s.height / 2);
+    // Snap so the first visible row (under the sticky header) starts on its top edge: no half-cut row.
+    const first = row.parentElement?.firstElementChild;
+    const head = row.closest('table')?.querySelector('thead');
+    const rowH = first ? first.getBoundingClientRect().height : 0;
+    if (!first || rowH <= 0) {
+      sc.scrollTop = target;
+      return;
+    }
+    const headH = head ? head.getBoundingClientRect().height : 0;
+    const base = first.getBoundingClientRect().top - s.top + sc.scrollTop - headH;
+    sc.scrollTop = Math.max(0, base + Math.round((target - base) / rowH) * rowH);
   });
   if (!frame) {
     return <Empty>No depth frame at or before the cursor in this window.</Empty>;
