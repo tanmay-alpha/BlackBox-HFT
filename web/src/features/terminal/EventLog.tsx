@@ -28,6 +28,16 @@ export function eventSentence(ev: FlightEvent, inst: InstrumentMeta): string {
       return 'Strategy decided to cancel its order';
     case 'exch_queued':
       return 'The order joined the queue at the simulated exchange';
+    case 'request_sent':
+      return b.req === 'cancel' ? 'Cancel request sent to the exchange' : 'Order sent to the exchange';
+    case 'exch_response':
+      return 'The exchange replied';
+    case 'local_response':
+      return 'The strategy received the reply';
+    case 'request_refused':
+      return 'The request was refused';
+    case 'risk_blocked':
+      return 'A risk rule blocked the order';
     case 'exch_fill':
       return `Our order traded (a fill): ${fmtQty(b.qty, inst)} at ${fmtPrice(b.price_tick, inst)}`;
     default:

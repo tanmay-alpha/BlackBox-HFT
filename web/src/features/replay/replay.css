@@ -376,3 +376,14 @@
 .replay-swatch-ask {
   background: var(--ask-bar);
 }
+
+.replay-lede {
+  padding: var(--sp-2) var(--sp-3) 0;
+}
+
+.replay-more .ws-more-body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}

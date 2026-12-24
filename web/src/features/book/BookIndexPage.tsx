@@ -62,11 +62,13 @@ function DatasetCard({ d }: { d: DatasetSummary }) {
 function RunCard({ r, titles }: { r: Run; titles: ReadonlyMap<string, string> }) {
   return (
     <Link className="card card-link book-card" to={paths.bookRun(r.run_id)}>
-      <span className="book-card-kicker">Simulated strategy</span>
+      <span className="book-card-kicker">Simulated strategy · {r.dataset.id}</span>
       <span className="book-card-title">Watch the {fmtDuration(r.interval_ns)} strategy trade</span>
       <span className="muted book-card-sub">
-        {r.label ? runLabelText(r.label, titles) : strategyName(r.strategy_kind)} · {fmtInt(r.counts.orders)} orders,{' '}
-        {fmtInt(r.counts.fills)} fills
+        {r.label ? runLabelText(r.label, titles) : strategyName(r.strategy_kind)}
+      </span>
+      <span className="muted book-card-sub">
+        {fmtInt(r.counts.orders)} orders · {fmtInt(r.counts.fills)} fills (orders that traded)
       </span>
       <span className="book-card-go">Watch it trade {'\u2192'}</span>
     </Link>

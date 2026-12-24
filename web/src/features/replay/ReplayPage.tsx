@@ -11,7 +11,6 @@ import type { DatasetManifest, ReplayWindow } from '../../api/types';
 import { DASH, fmtDuration, fmtInt, fmtPrice, fmtQty } from '../../components/fmt';
 import { digitsForUnit } from '../../components/ns';
 import { SplitPane } from '../../components/SplitPane';
-import { ToolbarDivider } from '../../components/Toolbar';
 import {
   Badge,
   ClockText,
@@ -373,37 +372,41 @@ export default function ReplayPage() {
 
   const toolbar = (
     <>
-      {ds && query ? <WindowControls ds={ds} query={query} onApply={apply} busy={replay.loading} /> : null}
       {win ? (
-        <>
-          <ToolbarDivider />
-          <PlaybackControls
-            win={win}
-            cursor={cursor}
-            playing={playing}
-            speed={speed}
-            onCursor={setCursor}
-            onPlaying={setPlaying}
-            onSpeed={setSpeed}
-          />
-          <ToolbarDivider />
-          <label className="book-field" htmlFor="replay-scale">
-            Brightness
-          </label>
-          <select id="replay-scale" value={scale} onChange={(e) => setScale(e.target.value === 'log' ? 'log' : 'sqrt')}>
-            <option value="sqrt">square-root scale</option>
-            <option value="log">log scale</option>
-          </select>
-        </>
+        <PlaybackControls
+          win={win}
+          cursor={cursor}
+          playing={playing}
+          speed={speed}
+          onCursor={setCursor}
+          onPlaying={setPlaying}
+          onSpeed={setSpeed}
+        />
       ) : null}
-      <ToolbarDivider />
-      <BookModeMarket datasetId={datasetId} runs={runs} cursor={win ? cursor : null} />
-      <Link className="btn" to={paths.datasets()}>
-        All datasets
-      </Link>
-      <Link className="btn" to={paths.strategy({ dataset: datasetId })}>
-        Open in Strategy Lab
-      </Link>
+      <details className="ws-more replay-more">
+        <summary>Time window, view, links</summary>
+        <div className="ws-more-body">
+          {ds && query ? <WindowControls ds={ds} query={query} onApply={apply} busy={replay.loading} /> : null}
+          {win ? (
+            <span className="row">
+              <label className="book-field" htmlFor="replay-scale">
+                Brightness
+              </label>
+              <select id="replay-scale" value={scale} onChange={(e) => setScale(e.target.value === 'log' ? 'log' : 'sqrt')}>
+                <option value="sqrt">square-root scale</option>
+                <option value="log">log scale</option>
+              </select>
+            </span>
+          ) : null}
+          <BookModeMarket datasetId={datasetId} runs={runs} cursor={win ? cursor : null} />
+          <Link className="btn" to={paths.datasets()}>
+            All datasets
+          </Link>
+          <Link className="btn" to={paths.strategy({ dataset: datasetId })}>
+            Open in Strategy Lab
+          </Link>
+        </div>
+      </details>
     </>
   );
 
