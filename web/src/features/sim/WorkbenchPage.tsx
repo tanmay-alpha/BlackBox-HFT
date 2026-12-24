@@ -194,7 +194,7 @@ export default function WorkbenchPage() {
         <section className="sim-card" aria-labelledby="sim-list-title">
           <div className="sim-card-head">
             <h2 id="sim-list-title" className="sim-card-title">
-              {filter.id === 'live' ? 'Active jobs' : filter.id === 'all' ? 'All jobs' : `${filter.label} jobs`}
+              Job queue
             </h2>
             <div className="sim-filters">
               <label className="sim-filter">
