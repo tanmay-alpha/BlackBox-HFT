@@ -11,6 +11,7 @@ import {
   ticksBetween,
 } from "../forensics/axis";
 import { ClockText } from "../forensics/evidence";
+import { useQuoteDigits } from "../risk/precision";
 import { useElementSize } from "../forensics/useElementSize";
 
 const HEIGHT = 300;
@@ -101,7 +102,7 @@ function tracePath(
 }
 
 /** What the curve says at `ts`: the last sample at or before it, or the bucket's served range. */
-function readAt(trace: Trace, ts: number): { value: number | null; text: string } {
+function readAt(trace: Trace, ts: number, qd: 2 | 4): { value: number | null; text: string } {
   if (trace.buckets !== null) {
     const i = lastAtOrBefore(
       trace.buckets.map((b) => b.t0_ns),
@@ -109,11 +110,11 @@ function readAt(trace: Trace, ts: number): { value: number | null; text: string 
     );
     const b = i < 0 ? undefined : trace.buckets[i];
     if (b === undefined || ts > b.t1_ns) return { value: null, text: "\u2014" };
-    return { value: null, text: `${fmtNum(b.min_equity, 4)}..${fmtNum(b.max_equity, 4)} (${b.n} samples)` };
+    return { value: null, text: `${fmtNum(b.min_equity, qd)}..${fmtNum(b.max_equity, qd)} (${b.n} samples)` };
   }
   const i = lastAtOrBefore(trace.ts, ts);
   const value = i < 0 ? null : (trace.equity[i] as number);
-  return { value, text: fmtNum(value, 4) };
+  return { value, text: fmtNum(value, qd) };
 }
 
 export interface EquityOverlayProps {
@@ -125,6 +126,7 @@ export interface EquityOverlayProps {
 }
 
 export function EquityOverlay({ a, b, divergenceTs, sameDataset }: EquityOverlayProps) {
+  const qd = useQuoteDigits();
   const [attach, size] = useElementSize<HTMLDivElement>();
   const [aroundDivergence, setAroundDivergence] = useState(false);
   const [cursorTs, setCursorTs] = useState<number | null>(null);
@@ -223,8 +225,8 @@ export function EquityOverlay({ a, b, divergenceTs, sameDataset }: EquityOverlay
     chart && cursorTs !== null && cursorTs >= chart.t0 && cursorTs <= chart.t1
       ? chart.xOf(cursorTs)
       : null;
-  const atA = cursorTs === null ? null : readAt(traceA, cursorTs);
-  const atB = cursorTs === null ? null : readAt(traceB, cursorTs);
+  const atA = cursorTs === null ? null : readAt(traceA, cursorTs, qd);
+  const atB = cursorTs === null ? null : readAt(traceB, cursorTs, qd);
   const downsampled = (["A", "B"] as const).flatMap((tag) => {
     const page = tag === "A" ? a : b;
     return page.downsampled ? [{ tag, page }] : [];
@@ -261,9 +263,11 @@ export function EquityOverlay({ a, b, divergenceTs, sameDataset }: EquityOverlay
       <div className="cmp-equity-bar">
         <ul className="cmp-equity-key">
           <li>
+            <span className="cmp-mark-a" aria-hidden="true" />
             <span className="cmp-line cmp-line-a" aria-hidden="true" /> A
           </li>
           <li>
+            <span className="cmp-mark-b" aria-hidden="true" />
             <span className="cmp-line cmp-line-b" aria-hidden="true" /> B
           </li>
           {divergenceTs !== null ? (
@@ -280,7 +284,7 @@ export function EquityOverlay({ a, b, divergenceTs, sameDataset }: EquityOverlay
           ) : (
             <span className="mono">
               <ClockText ns={cursorTs} /> A {atA?.text} B {atB?.text} B-A{" "}
-              {fmtSigned(atA?.value != null && atB?.value != null ? atB.value - atA.value : null, 4)}
+              {fmtSigned(atA?.value != null && atB?.value != null ? atB.value - atA.value : null, qd)}
             </span>
           )}
         </span>

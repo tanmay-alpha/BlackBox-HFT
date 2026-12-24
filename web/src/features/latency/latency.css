@@ -305,3 +305,40 @@
   .set-metric-card dt { min-width: 0; color: var(--fg-1); font-size: var(--text-sm); overflow-wrap: anywhere; }
   .set-metric-card dd { margin: 0; text-align: right; white-space: nowrap; }
 }
+
+.set-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: 16px;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: 12px;
+  background: var(--bg-1);
+}
+
+.set-choices-title { margin: 0; font-size: 17px; }
+.set-choices p { margin: 0; }
+
+.set-choices-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.set-choices-list a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+
+@media (max-width: 599px), (pointer: coarse) {
+  .set-choices-list a { min-height: var(--h-touch); }
+}
+
+/* Wide tables scroll inside their card; the page keeps its gutter. */
+.set-page .panel,
+.set-page .panel-body { min-width: 0; }
+.set-page .panel-body { overflow-x: auto; }

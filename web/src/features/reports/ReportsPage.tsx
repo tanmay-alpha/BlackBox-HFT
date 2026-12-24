@@ -16,12 +16,13 @@ import { runLabelText, useDemoTitles, valueLabel } from '../../components/labels
 import { usePhone } from '../../components/PaneTabs';
 import { RouteTabs } from '../../components/Tabs';
 import { LIMITATIONS_HEADING, MarkdownBlocks, parseBlocks, renderInline, sectionOf, type Block } from '../../components/Markdown';
-import { DASH, fmtBytes, fmtDuration, fmtInt, fmtNum, fmtPct, fmtPnl } from '../../components/fmt';
+import { DASH, fmtBytes, fmtDuration, fmtInt, fmtNum, fmtPct, fmtPnl, words } from '../../components/fmt';
 import { fmtNsUtc } from '../../components/ns';
 import { Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, useAsync } from '../../components/ui';
 import { GatedButton } from '../../shell/access';
 import { useAnnounce } from '../../shell/announce';
 import { paths } from '../../shell/paths';
+import { useDetail } from '../../shell/settings';
 import { Workspace } from '../../shell/Workspace';
 import { RunContextLinks } from '../runs/RunContextLinks';
 import './reports.css';
@@ -157,43 +158,72 @@ function ReportsIndex() {
   const saved = useAsync((signal) => api.reportsPage({ limit: PAGE_LIMIT }, { signal }), []);
   const runs = useAsync((signal) => api.runs({}, { signal }), []);
   const titles = useDemoTitles();
+  // Simple mode lists what a reader picks a report by; identifiers and hashes are Detailed only.
+  const detailed = useDetail() === 'detailed';
 
   const savedColumns = useMemo<Column<Report>[]>(
     () => [
       { id: 'title', header: 'Title', rowHeader: true, cell: (r) => <Link to={paths.savedReport(r.id)}>{r.title}</Link>, raw: (r) => r.title },
-      { id: 'kind', header: 'Kind', cell: (r) => r.kind },
-      { id: 'subject', header: 'Subject', cell: (r) => <span className="mono">{r.subject_id}</span> },
-      { id: 'created', header: 'Created (UTC)', cell: (r) => <span className="mono">{fmtNsUtc(r.created_at_ns, 0)}</span>, sortValue: (r) => BigInt(r.created_at_ns) },
-      { id: 'size', header: 'Size', numeric: true, cell: (r) => fmtBytes(r.size_bytes), sortValue: (r) => r.size_bytes },
-      { id: 'sha', header: 'Body SHA-256', cell: (r) => <HashText hash={r.body_sha256} /> },
+      { id: 'kind', header: 'Kind', cell: (r) => words(r.kind) },
+      ...(detailed
+        ? ([
+            { id: 'subject', header: 'Subject', cell: (r) => <span className="mono">{r.subject_id}</span> },
+            { id: 'created', header: 'Created (UTC)', cell: (r) => <span className="mono">{fmtNsUtc(r.created_at_ns, 0)}</span>, sortValue: (r) => BigInt(r.created_at_ns) },
+            { id: 'size', header: 'Size', numeric: true, cell: (r) => fmtBytes(r.size_bytes), sortValue: (r) => r.size_bytes },
+            { id: 'sha', header: 'Body SHA-256', cell: (r) => <HashText hash={r.body_sha256} /> },
+          ] satisfies Column<Report>[])
+        : []),
     ],
-    [],
+    [detailed],
   );
   const runColumns = useMemo<Column<Run>[]>(
     () => [
-      { id: 'run', header: 'Run', rowHeader: true, cell: (r) => <Link className="mono" to={paths.report(r.run_id)}>{r.run_id}</Link>, raw: (r) => r.run_id },
+      ...(detailed
+        ? ([{ id: 'run', header: 'Run', rowHeader: true, cell: (r) => <Link className="mono" to={paths.report(r.run_id)}>{r.run_id}</Link>, raw: (r) => r.run_id }] satisfies Column<Run>[])
+        : []),
       {
         id: 'label',
-        header: 'Label',
-        cell: (r) => (r.label ? <span title={r.label}>{runLabelText(r.label, titles)}</span> : <span className="dim">unlabelled</span>),
+        header: detailed ? 'Label' : 'Run',
+        rowHeader: !detailed,
+        cell: (r) => {
+          const text = r.label ? runLabelText(r.label, titles) : 'Unlabelled run';
+          return detailed ? (
+            <span title={r.label ?? undefined}>{text}</span>
+          ) : (
+            <Link to={paths.report(r.run_id)} title={r.label ?? undefined}>
+              {text}
+            </Link>
+          );
+        },
         raw: (r) => r.label ?? '',
         sortValue: (r) => r.label ?? '',
       },
       { id: 'strategy', header: 'Strategy', cell: (r) => <span>{strategyName(r.strategy_kind)} every {fmtDuration(r.interval_ns)}</span> },
-      { id: 'dataset', header: 'Dataset', cell: (r) => <span className="mono">{r.dataset.id} v{r.dataset.version}</span> },
-      { id: 'created', header: 'Created (UTC)', cell: (r) => <span className="mono">{fmtNsUtc(r.created_at_ns, 0)}</span>, sortValue: (r) => BigInt(r.created_at_ns) },
-      { id: 'net', header: 'Net P&L', unit: 'quote', numeric: true, cell: (r) => fmtPnl(r.metrics.net_pnl), sortValue: (r) => r.metrics.net_pnl },
+      ...(detailed
+        ? ([
+            { id: 'dataset', header: 'Dataset', cell: (r) => <span className="mono">{r.dataset.id} v{r.dataset.version}</span> },
+            { id: 'created', header: 'Created (UTC)', cell: (r) => <span className="mono">{fmtNsUtc(r.created_at_ns, 0)}</span>, sortValue: (r) => BigInt(r.created_at_ns) },
+          ] satisfies Column<Run>[])
+        : []),
+      {
+        id: 'net',
+        header: detailed ? 'Net P&L' : 'Profit after fees',
+        unit: 'quote',
+        numeric: true,
+        cell: (r) => fmtPnl(r.metrics.net_pnl, detailed ? undefined : 2),
+        sortValue: (r) => r.metrics.net_pnl,
+      },
     ],
-    [titles],
+    [titles, detailed],
   );
 
   return (
-    <Workspace toolbar={<ReportsTabs />} layout>
+    <Workspace toolbar={<ReportsTabs />} scroll>
       <div className="col reports-index">
         <Panel
           title="Saved reports"
           flush
-          caption={saved.data?.next_cursor ? `First ${PAGE_LIMIT} saved reports shown.` : 'Immutable snapshots; each body is stored with its SHA-256.'}
+          caption={saved.data?.next_cursor ? `First ${PAGE_LIMIT} saved reports shown.` : detailed ? 'Immutable snapshots; each body is stored with its SHA-256.' : 'Reports saved as fixed snapshots.'}
         >
           {saved.loading ? <Spinner label="Loading saved reports" /> : null}
           <ErrorBox error={saved.error} onRetry={saved.reload} />

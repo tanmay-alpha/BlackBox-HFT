@@ -100,7 +100,9 @@ export function safeHref(href: string): string | null {
   return h;
 }
 
-const INLINE = /(`+)([\s\S]*?)\1|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\s][^*]*)\*|_([^_\s][^_]*)_|\[([^\]]+)\]\(([^)\s]+)\)/g;
+// CommonMark: `_` and `__` open or close emphasis only at a word boundary, so identifiers such as
+// `cost_of_latency` stay literal; `*` keeps its intraword emphasis.
+const INLINE = /(`+)([\s\S]*?)\1|\*\*([^*]+)\*\*|(?<![\p{L}\p{N}_])__([^_]+)__(?![\p{L}\p{N}_])|\*([^*\s][^*]*)\*|(?<![\p{L}\p{N}_])_([^_\s][^_]*)_(?![\p{L}\p{N}_])|\[([^\]]+)\]\(([^)\s]+)\)/gu;
 
 /** Inline spans as React nodes; everything else is text (so `<b>` stays the literal text). */
 export function renderInline(text: string): ReactNode[] {

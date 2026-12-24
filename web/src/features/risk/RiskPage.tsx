@@ -18,7 +18,7 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { strategyName } from '../../components/describe';
 import { QuantileTable } from '../../components/data';
 import { DASH, fmtDuration, fmtInt, fmtNum, fmtPct, fmtPnl, fmtTicks } from '../../components/fmt';
-import { runLabelText, unitLabel, useDemoTitles } from '../../components/labels';
+import { pathLabel, runLabelText, unitLabel, useDemoTitles } from '../../components/labels';
 import { usePhone } from '../../components/PaneTabs';
 import { cssVar } from '../../components/theme';
 import { Badge, BasisBadge, BASIS_MEANING, Empty, ErrorBox, MoreInfo, Notice, Panel, Spinner, useAsync } from '../../components/ui';
@@ -27,6 +27,7 @@ import { Workspace } from '../../shell/Workspace';
 import { RunContextLinks } from '../runs/RunContextLinks';
 import { lastPerSecond, TimeSeriesChart, type ChartSeries } from '../runs/TimeSeriesChart';
 import { ExecutionAnalytics, PageTable, RiskAnalytics } from './AnalyticsPanels';
+import { useQuoteDigits } from './precision';
 import { simNoteText } from './SimNote';
 import './risk.css';
 
@@ -62,6 +63,8 @@ function equitySpanNs(page: EquityPage): number | null {
 }
 
 function RunPicker() {
+  const qd = useQuoteDigits();
+  const detailed = qd === 4;
   const navigate = useNavigate();
   const runs = useAsync((signal) => api.runs({}, { signal }), []);
   const titles = useDemoTitles();
@@ -76,10 +79,10 @@ function RunPicker() {
       },
       { id: 'strategy', header: 'Strategy', cell: (r) => <span>{strategyName(r.strategy_kind)} every {fmtDuration(r.interval_ns)}</span> },
       { id: 'dataset', header: 'Dataset', cell: (r) => <span className="mono">{r.dataset.id} v{r.dataset.version}</span> },
-      { id: 'net', header: 'Net P&L', unit: 'quote', numeric: true, cell: (r) => fmtPnl(r.metrics.net_pnl), sortValue: (r) => r.metrics.net_pnl },
-      { id: 'dd', header: 'Max drawdown', unit: 'quote', numeric: true, cell: (r) => fmtNum(r.metrics.max_drawdown, 4), sortValue: (r) => r.metrics.max_drawdown },
+      { id: 'net', header: detailed ? 'Net P&L' : 'Profit after fees', unit: 'quote', numeric: true, cell: (r) => fmtPnl(r.metrics.net_pnl, qd), sortValue: (r) => r.metrics.net_pnl },
+      { id: 'dd', header: detailed ? 'Max drawdown' : 'Worst drop from a peak', unit: 'quote', numeric: true, cell: (r) => fmtNum(r.metrics.max_drawdown, qd), sortValue: (r) => r.metrics.max_drawdown },
     ],
-    [titles],
+    [titles, qd, detailed],
   );
   return (
     <Workspace toolbar={<span className="note">Pick a run to see its risk and performance.</span>}>
@@ -123,15 +126,33 @@ function Figure({ label, value, unit, basis, detail }: { label: string; value: s
   );
 }
 
-/** Stored comparisons that include this run, like-for-like ones first. */
-function ComparisonLinks({ runId }: { runId: string }) {
+/** The run's experiment, the label prefix before ": " (`cost_of_latency: 1 ms …`). */
+const experimentOf = (label: string | null | undefined) => (label ? (/^([^:]+):\s/.exec(label)?.[1] ?? null) : null);
+
+/** The settings a comparison varies, by family (`execution.order_latency.entry_ns` → `execution.order_latency`). */
+function settingFamilies(c: Comparison): string[] {
+  return [...new Set(c.config_diffs.map((d) => d.path.split('.').slice(0, 2).join('.')))];
+}
+
+/**
+ * Stored comparisons that include this run, best suggestion first: the run's own experiment,
+ * then like-for-like, then the fewest settings changed (one setting is the cleanest contrast).
+ */
+function ComparisonLinks({ runId, label }: { runId: string; label: string | null }) {
   const list = useAsync((signal) => api.readableComparisons({ signal }), []);
   const titles = useDemoTitles();
   if (list.error) return null;
   if (!list.data) return <span className="dim">Looking for comparisons with this run…</span>;
   const mine = list.data.items
     .filter((c) => c.run_a === runId || c.run_b === runId)
-    .sort((x, y) => Number(y.eligibility.like_for_like) - Number(x.eligibility.like_for_like));
+    .map((c) => ({ c, families: settingFamilies(c), own: experimentOf(c.label) !== null && experimentOf(c.label) === experimentOf(label) }))
+    .sort(
+      (x, y) =>
+        Number(y.own) - Number(x.own) ||
+        Number(y.c.eligibility.like_for_like) - Number(x.c.eligibility.like_for_like) ||
+        x.families.length - y.families.length ||
+        x.c.config_diffs.length - y.c.config_diffs.length,
+    );
   if (mine.length === 0) {
     return (
       <span className="dim">
@@ -141,13 +162,14 @@ function ComparisonLinks({ runId }: { runId: string }) {
   }
   return (
     <ul className="risk-compare-links" aria-label="Comparisons with this run">
-      {mine.slice(0, 4).map((c) => {
+      {mine.slice(0, 4).map(({ c, families }) => {
         const o = c.run_a === runId ? { id: c.run_b, label: c.label_b } : { id: c.run_a, label: c.label_a };
         return (
           <li key={c.id}>
             <Link to={paths.comparePair(c.run_a, c.run_b)}>
               Compare with {o.label ? <span title={o.label}>{runLabelText(o.label, titles)}</span> : <span className="mono">{o.id}</span>}
-            </Link>{' '}
+            </Link>
+            {families.length === 1 && c.eligibility.like_for_like ? <span className="dim"> (one setting changed: {pathLabel(families[0]).toLowerCase()})</span> : null}{' '}
             <span className="detail-only">{c.eligibility.like_for_like ? <Badge kind="ok">like-for-like</Badge> : <Badge kind="warn">not like-for-like</Badge>}</span>
           </li>
         );
@@ -157,6 +179,7 @@ function ComparisonLinks({ runId }: { runId: string }) {
 }
 
 function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean | null; spanNs: number | null }) {
+  const qd = useQuoteDigits();
   const m = run.metrics;
   const gross = m.net_pnl + m.fees;
   const filled = m.orders_filled + m.orders_partially_filled;
@@ -178,12 +201,12 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
       <div className="kpi-row risk-kpis">
         <div className="kpi">
           <div className="kpi-label">Profit after fees</div>
-          <div className={`kpi-value ${m.net_pnl > 0 ? 'risk-up' : m.net_pnl < 0 ? 'risk-down' : ''}`}>{fmtPnl(m.net_pnl)}</div>
+          <div className={`kpi-value ${m.net_pnl > 0 ? 'risk-up' : m.net_pnl < 0 ? 'risk-down' : ''}`}>{fmtPnl(m.net_pnl, qd)}</div>
           <div className="kpi-sub">{UNIT.quote}</div>
         </div>
         <div className="kpi">
           <div className="kpi-label">Worst drop from a peak</div>
-          <div className="kpi-value">{fmtNum(m.max_drawdown, 4)}</div>
+          <div className="kpi-value">{fmtNum(m.max_drawdown, qd)}</div>
           <div className="kpi-sub">{UNIT.quote}</div>
         </div>
         <div className="kpi">
@@ -195,33 +218,33 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
         </div>
         <div className="kpi">
           <div className="kpi-label">Fees paid</div>
-          <div className="kpi-value">{fmtNum(m.fees, 4)}</div>
+          <div className="kpi-value">{fmtNum(m.fees, qd)}</div>
           <div className="kpi-sub">{m.fees >= 0 ? UNIT.quote : `${UNIT.quote}, net rebate`}</div>
         </div>
       </div>
       <p className="note-sim">{simNoteText(synthetic)}{m.risk_halted ? ' The strategy was stopped by a risk rule.' : ''}</p>
       <div className="risk-answer-compare">
-        <ComparisonLinks runId={run.run_id} />
+        <ComparisonLinks runId={run.run_id} label={run.label} />
       </div>
       <MoreInfo summary="How the profit is made up">
       <p className="risk-answer-lead">
-        Before fees, trading made a {outcomeWord(gross)} of <span className="mono">{fmtNum(Math.abs(gross), 4)}</span>;{' '}
+        Before fees, trading made a {outcomeWord(gross)} of <span className="mono">{fmtNum(Math.abs(gross), qd)}</span>;{' '}
         {m.fees >= 0 ? (
           <>
-            modeled fees cost <span className="mono">{fmtNum(m.fees, 4)}</span>
+            modeled fees cost <span className="mono">{fmtNum(m.fees, qd)}</span>
           </>
         ) : (
           <>
-            modeled fees paid a net rebate of <span className="mono">{fmtNum(-m.fees, 4)}</span>
+            modeled fees paid a net rebate of <span className="mono">{fmtNum(-m.fees, qd)}</span>
           </>
         )}
         . Net P&amp;L = gross trading P&amp;L − fees.
       </p>
       <dl className="risk-figures">
-        <Figure label="Net P&L" value={fmtPnl(m.net_pnl)} unit={UNIT.quote} basis="derived" detail={`realized ${fmtPnl(m.realized_pnl)} + unrealized ${fmtPnl(m.unrealized_pnl)} − fees ${fmtNum(m.fees, 4)}`} />
-        <Figure label="Gross trading P&L" value={fmtPnl(gross)} unit={UNIT.quote} basis="derived" detail="realized + unrealized, before fees; includes open inventory" />
-        <Figure label="Fees" value={fmtNum(m.fees, 4)} unit={UNIT.quote} basis="modeled" detail="positive is charged, negative is a rebate" />
-        <Figure label="Max drawdown" value={fmtNum(m.max_drawdown, 4)} unit={UNIT.quote} basis="derived" detail="running peak minus sampled net equity; an amount, not %" />
+        <Figure label="Net P&L" value={fmtPnl(m.net_pnl, qd)} unit={UNIT.quote} basis="derived" detail={`realized ${fmtPnl(m.realized_pnl, qd)} + unrealized ${fmtPnl(m.unrealized_pnl, qd)} − fees ${fmtNum(m.fees, qd)}`} />
+        <Figure label="Gross trading P&L" value={fmtPnl(gross, qd)} unit={UNIT.quote} basis="derived" detail="realized + unrealized, before fees; includes open inventory" />
+        <Figure label="Fees" value={fmtNum(m.fees, qd)} unit={UNIT.quote} basis="modeled" detail="positive is charged, negative is a rebate" />
+        <Figure label="Max drawdown" value={fmtNum(m.max_drawdown, qd)} unit={UNIT.quote} basis="derived" detail="running peak minus sampled net equity; an amount, not %" />
         <Figure label="Fill ratio" value={fmtPct(m.fill_ratio_orders)} unit="of orders" basis="modeled" detail={`${fmtInt(filled)} of ${fmtInt(m.orders_submitted)} submitted orders with any fill, as of run end`} />
         <Figure
           label="Inventory at end"
@@ -240,6 +263,7 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
 // ----- charts ----------------------------------------------------------------------------------
 
 function Charts({ page }: { page: EquityPage }) {
+  const qd = useQuoteDigits();
   const charts = useMemo(() => {
     if (isBucketed(page)) {
       const b = page.items as EquityBucket[];
@@ -278,10 +302,10 @@ function Charts({ page }: { page: EquityPage }) {
       ) : null}
       <div className="risk-charts">
         <Panel title="Money over time" basis="derived" caption={`Profit after fees, in ${UNIT.quote}.`}>
-          <TimeSeriesChart series={charts.equity} formatValue={(v) => fmtPnl(v, 2)} ariaLabel="Simulated net equity over time after dataset origin" />
+          <TimeSeriesChart series={charts.equity} formatValue={(v) => fmtPnl(v, qd)} ariaLabel="Simulated net equity over time after dataset origin" />
         </Panel>
         <Panel title="Drop from the best point" basis="derived" caption={`How far below its best level the account was, in ${UNIT.quote}.`}>
-          <TimeSeriesChart series={charts.drawdown} formatValue={(v) => fmtNum(v, 4)} ariaLabel="Drawdown from the running equity peak over time" />
+          <TimeSeriesChart series={charts.drawdown} topMargin={0.24} formatValue={(v) => fmtNum(v, qd)} ariaLabel="Drawdown from the running equity peak over time" />
         </Panel>
         {charts.position ? (
           <Panel title="Position held" basis="modeled" caption={`Amount held, in ${UNIT.base} (positive = bought, negative = sold short).`}>
@@ -290,7 +314,7 @@ function Charts({ page }: { page: EquityPage }) {
         ) : null}
         {charts.fees ? (
           <Panel title="Fees paid so far" basis="modeled" caption={`Running total of fees, in ${UNIT.quote}.`}>
-            <TimeSeriesChart series={charts.fees} formatValue={(v) => fmtNum(v, 4)} ariaLabel="Cumulative modeled fees over time" />
+            <TimeSeriesChart series={charts.fees} formatValue={(v) => fmtNum(v, qd)} ariaLabel="Cumulative modeled fees over time" />
           </Panel>
         ) : null}
       </div>
@@ -312,21 +336,21 @@ interface MetricRow {
   caveat: string;
 }
 
-function runMetricRows(m: Metrics, sampledNote: string): MetricRow[] {
+function runMetricRows(m: Metrics, sampledNote: string, qd: 2 | 4): MetricRow[] {
   return [
     {
       key: 'net',
       label: 'Net P&L',
-      value: fmtPnl(m.net_pnl),
+      value: fmtPnl(m.net_pnl, qd),
       unit: UNIT.quote,
       basis: 'derived',
-      caveat: `Net = realized P&L ${fmtPnl(m.realized_pnl)} + unrealized P&L ${fmtPnl(m.unrealized_pnl)} − fees ${fmtNum(m.fees, 4)}. Realized and unrealized are before fees.`,
+      caveat: `Net = realized P&L ${fmtPnl(m.realized_pnl, qd)} + unrealized P&L ${fmtPnl(m.unrealized_pnl, qd)} − fees ${fmtNum(m.fees, qd)}. Realized and unrealized are before fees.`,
     },
-    { key: 'gross', label: 'Gross trading P&L (before fees)', value: fmtPnl(m.net_pnl + m.fees), unit: UNIT.quote, basis: 'derived', caveat: 'Realized + unrealized P&L, before fees; includes open inventory. Equals net P&L + fees.' },
-    { key: 'fees', label: 'Fees', value: fmtNum(m.fees, 4), unit: UNIT.quote, basis: 'modeled', caveat: 'Quote currency; positive is charged, negative is a rebate. From the configured maker/taker rates.' },
+    { key: 'gross', label: 'Gross trading P&L (before fees)', value: fmtPnl(m.net_pnl + m.fees, qd), unit: UNIT.quote, basis: 'derived', caveat: 'Realized + unrealized P&L, before fees; includes open inventory. Equals net P&L + fees.' },
+    { key: 'fees', label: 'Fees', value: fmtNum(m.fees, qd), unit: UNIT.quote, basis: 'modeled', caveat: 'Quote currency; positive is charged, negative is a rebate. From the configured maker/taker rates.' },
     { key: 'turnover', label: 'Turnover', value: fmtNum(m.turnover, 2), unit: UNIT.quote, basis: 'derived', caveat: 'Traded notional.' },
     { key: 'volume', label: 'Volume', value: fmtNum(m.volume, 4), unit: UNIT.base, basis: 'derived', caveat: 'Traded quantity.' },
-    { key: 'dd', label: 'Maximum drawdown', value: fmtNum(m.max_drawdown, 4), unit: UNIT.quote, basis: 'derived', caveat: `Peak to trough on the equity series as sampled (${sampledNote}). Path-dependent; not a risk forecast.` },
+    { key: 'dd', label: qd === 4 ? 'Maximum drawdown' : 'Worst drop from a peak', value: fmtNum(m.max_drawdown, qd), unit: UNIT.quote, basis: 'derived', caveat: `Peak to trough on the equity series as sampled (${sampledNote}). Path-dependent; not a risk forecast.` },
     { key: 'mean_abs', label: 'Mean |position|', value: fmtNum(m.mean_abs_position, 4), unit: UNIT.base, basis: 'derived', caveat: 'Inventory risk, time-averaged over samples.' },
     { key: 'max_long', label: 'Max long / max short', value: `${fmtNum(m.max_long, 4)} / ${fmtNum(m.max_short, 4)}`, unit: UNIT.base, basis: 'derived', caveat: '' },
     { key: 'final', label: 'Final position', value: fmtNum(m.final_position, 4), unit: UNIT.base, basis: 'derived', caveat: 'Open inventory; unrealized P&L uses the last valid local mid.' },
@@ -399,6 +423,7 @@ function RunRisk({ runId }: { runId: string }) {
   const spanNs = equity.data ? equitySpanNs(equity.data) : null;
   const titles = useDemoTitles();
   const phone = usePhone();
+  const qd = useQuoteDigits();
 
   const identity = r ? `${r.label ? runLabelText(r.label, titles) : 'unlabelled'} \u00b7 ${strategyName(r.strategy_kind)} \u00b7 ${r.dataset.id} v${r.dataset.version}` : null;
   const links = (
@@ -451,8 +476,8 @@ function RunRisk({ runId }: { runId: string }) {
             <MoreInfo summary="All metrics" className="risk-all">
             <div className="col risk-body-inner">
             <Panel title="Run metrics" flush caption={`bb-core Metrics recorded with the run. ${BASIS_MEANING.derived} Modeled values come from the simulation's fill, queue and fee models.`}>
-              <PageTable rows={runMetricRows(r.metrics, sampledNote).length}>
-                <DataTable label="Run metrics" columns={METRIC_COLUMNS} rows={runMetricRows(r.metrics, sampledNote)} rowKey={(x) => x.key} />
+              <PageTable rows={runMetricRows(r.metrics, sampledNote, qd).length}>
+                <DataTable label="Run metrics" columns={METRIC_COLUMNS} rows={runMetricRows(r.metrics, sampledNote, qd)} rowKey={(x) => x.key} />
               </PageTable>
             </Panel>
             <Panel title="Execution counts and markouts" flush>

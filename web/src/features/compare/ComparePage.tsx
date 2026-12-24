@@ -24,7 +24,9 @@ import { DataTable, type Column } from "../../components/DataTable";
 import { fmtDuration, fmtInt, fmtNum, fmtPrice, fmtQty, fmtSigned } from "../../components/fmt";
 import { configValueText, pathLabel, runLabelText, unitLabel, useDemoTitles, valueLabel } from "../../components/labels";
 import { fmtNsUtc } from "../../components/ns";
-import { Badge, BasisBadge, Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
+import { Badge, BasisBadge, Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, TimeDigitsContext, useAsync } from "../../components/ui";
+import { useDetail } from "../../shell/settings";
+import { useQuoteDigits } from "../risk/precision";
 import { GatedButton } from "../../shell/access";
 import { paths } from "../../shell/paths";
 import { ClockText, EvidenceLegend } from "../forensics/evidence";
@@ -50,7 +52,10 @@ export default function ComparePage() {
   const a = params.get("a") ?? "";
   const b = params.get("b") ?? "";
 
+  // Simple mode reads times to the millisecond; Detailed keeps the dataset's full resolution.
+  const detailed = useDetail() === "detailed";
   return (
+    <TimeDigitsContext.Provider value={detailed ? 9 : 3}>
     <div className="cmp-page">
       <header className="cmp-title">
         <p className="hero-eyebrow">Compare</p>
@@ -74,6 +79,7 @@ export default function ComparePage() {
         />
       )}
     </div>
+    </TimeDigitsContext.Provider>
   );
 }
 
@@ -432,7 +438,8 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
     runA !== undefined && runB !== undefined && runA.dataset.id === runB.dataset.id && runA.dataset.origin_ns === runB.dataset.origin_ns;
 
   const diffRows = configDiffRows(cmp.config_diffs);
-  const changed = diffRows.map((r) => pathLabel(r.path).toLowerCase());
+  // Named by setting (entry and response latency are one "order latency" change), not by field.
+  const changed = [...new Set(diffRows.map((r) => r.path.split(".").slice(0, 2).join(".")))].map((f) => pathLabel(f).toLowerCase());
   const changedText = changed.length === 0 ? "no setting" : changed.length === 1 ? changed[0] : `${changed.slice(0, -1).join(", ")} and ${changed[changed.length - 1]}`;
   const others = cmp.eligibility.reasons.map((r) => pathLabel(r.field).toLowerCase());
 
@@ -635,7 +642,7 @@ function ScenarioCard({ tag, label, run }: { tag: "A" | "B"; label: string; run:
         <span className="cmp-tag">{tag}</span> {label === "" ? "(no label)" : runLabelText(label, titles)}
       </h2>
       <dl>
-        <div>
+        <div className="detail-only">
           <dt>Run</dt>
           <dd>
             <Link className="mono" to={paths.run(run.run_id)}>
@@ -652,7 +659,7 @@ function ScenarioCard({ tag, label, run }: { tag: "A" | "B"; label: string; run:
         <div>
           <dt>Dataset</dt>
           <dd className="mono" title={run.dataset.events_sha256}>
-            {run.dataset.id} v{run.dataset.version} <span className="dim">events sha256 {run.dataset.events_sha256.slice(0, 12)}</span>
+            {run.dataset.id} v{run.dataset.version} <span className="dim detail-only">events sha256 {run.dataset.events_sha256.slice(0, 12)}</span>
           </dd>
         </div>
         <div>
@@ -666,7 +673,7 @@ function ScenarioCard({ tag, label, run }: { tag: "A" | "B"; label: string; run:
               : `${valueLabel(latency.type)}: ${latencyLabel(latency).replace(/cubic\(/g, "(")}`}
           </dd>
         </div>
-        <div>
+        <div className="detail-only">
           <dt>Result hash</dt>
           <dd className="mono" title={run.result_sha256}>
             {run.result_sha256.slice(0, 16)}
@@ -712,7 +719,22 @@ function ConfigDiffTable({ cmp }: { cmp: Comparison }) {
   );
 }
 
-function fmtMetric(value: number | null, unit: string): string {
+/** Plain names for the headline metrics in Simple mode; Detailed keeps the server's label. */
+const PLAIN_METRIC: Record<string, string> = {
+  net_pnl: "Profit after fees",
+  max_drawdown: "Worst drop from a peak",
+  fill_ratio_orders: "Orders that traded",
+  fees: "Fees paid",
+  fill_count: "Fills (times an order traded)",
+};
+
+function useMetricName(): (row: MetricRow) => string {
+  const detailed = useDetail() === "detailed";
+  return (row) => (detailed ? metricLabel(row) : (PLAIN_METRIC[row.key] ?? metricLabel(row)));
+}
+
+/** `qd`: decimals of a quote-currency value (2 in Simple mode, 4 in Detailed). */
+function fmtMetric(value: number | null, unit: string, qd: 2 | 4 = 4): string {
   if (value === null) return EM_DASH;
   switch (unit) {
     case "count":
@@ -723,12 +745,14 @@ function fmtMetric(value: number | null, unit: string): string {
       return fmtDuration(value);
     case "ticks":
       return fmtNum(value, 3);
+    case "quote":
+      return fmtNum(value, qd);
     default:
       return fmtNum(value, 4);
   }
 }
 
-function fmtMetricDelta(value: number | null, unit: string): string {
+function fmtMetricDelta(value: number | null, unit: string, qd: 2 | 4 = 4): string {
   if (value === null) return EM_DASH;
   switch (unit) {
     case "count":
@@ -740,6 +764,8 @@ function fmtMetricDelta(value: number | null, unit: string): string {
       return fmtSignedDuration(value);
     case "ticks":
       return fmtSigned(value, 3);
+    case "quote":
+      return fmtSigned(value, qd);
     default:
       return fmtSigned(value, 4);
   }
@@ -753,21 +779,23 @@ function MetricCards({ rows }: { rows: MetricRow[] }) {
   const cards = picked.length > 0 ? picked : rows.slice(0, 4);
   if (cards.length === 0) return null;
   const tone = (row: MetricRow, v: number | null) => (row.key !== "net_pnl" || v === null || v === 0 ? "" : v > 0 ? " cmp-pos" : " cmp-neg");
+  const qd = useQuoteDigits();
+  const name = useMetricName();
   return (
     <div className="cmp-kpis">
       {cards.map((row) => (
         <div className="kpi" key={row.key}>
-          <div className="kpi-label" title={row.key}>{metricLabel(row)}</div>
+          <div className="kpi-label" title={row.key}>{name(row)}</div>
           <div className="cmp-kpi-ab">
             <span>
-              <span className="cmp-tag">A</span> <span className={`tnum${tone(row, row.a)}`}>{fmtMetric(row.a, row.unit)}</span>
+              <span className="cmp-tag">A</span> <span className={`tnum${tone(row, row.a)}`}>{fmtMetric(row.a, row.unit, qd)}</span>
             </span>
             <span>
-              <span className="cmp-tag">B</span> <span className={`tnum${tone(row, row.b)}`}>{fmtMetric(row.b, row.unit)}</span>
+              <span className="cmp-tag">B</span> <span className={`tnum${tone(row, row.b)}`}>{fmtMetric(row.b, row.unit, qd)}</span>
             </span>
           </div>
           <div className="kpi-sub">
-            Change <span className="tnum">{fmtMetricDelta(row.delta, row.unit)}</span>
+            Change <span className="tnum">{fmtMetricDelta(row.delta, row.unit, qd)}</span>
             {row.unit === "count" || row.unit === "ratio" ? null : <> {unitLabel(row.unit)}</>}
           </div>
         </div>
@@ -778,6 +806,8 @@ function MetricCards({ rows }: { rows: MetricRow[] }) {
 
 /** Rows exactly as served: A, B and the server's delta (B - A); each flagged like-for-like or not. */
 function MetricsTable({ rows, likeForLike }: { rows: MetricRow[]; likeForLike: boolean }) {
+  const qd = useQuoteDigits();
+  const name = useMetricName();
   if (rows.length === 0) return <Empty>The comparison returned no metric rows.</Empty>;
   // Net P&L is the only row coloured, and only by its sign; no other difference is marked as
   // better or worse.
@@ -815,11 +845,11 @@ function MetricsTable({ rows, likeForLike }: { rows: MetricRow[]; likeForLike: b
         {rows.map((row) => (
           <tr key={row.key}>
             <th scope="row" title={row.key}>
-              {metricLabel(row)}
+              {name(row)}
             </th>
-            <td className={`mono cmp-num${signClass(row, row.a)}`}>{fmtMetric(row.a, row.unit)}</td>
-            <td className={`mono cmp-num${signClass(row, row.b)}`}>{fmtMetric(row.b, row.unit)}</td>
-            <td className="mono cmp-num">{fmtMetricDelta(row.delta, row.unit)}</td>
+            <td className={`mono cmp-num${signClass(row, row.a)}`}>{fmtMetric(row.a, row.unit, qd)}</td>
+            <td className={`mono cmp-num${signClass(row, row.b)}`}>{fmtMetric(row.b, row.unit, qd)}</td>
+            <td className="mono cmp-num">{fmtMetricDelta(row.delta, row.unit, qd)}</td>
             <td className="dim">{unitLabel(row.unit)}</td>
             <td>{likeForLike ? <span className="dim">yes</span> : <Badge kind="warn">no</Badge>}</td>
           </tr>
@@ -1065,10 +1095,10 @@ function FirstDivergence({
   return (
     <div className="cmp-first">
       <p className="cmp-first-head">
-        <span>
+        <span className="detail-only">
           Order <span className="mono">{pair.order_id}</span>
         </span>
-        <span>
+        <span className="detail-only">
           strategy tick <span className="mono">{pair.tick_no}</span>
         </span>
         <span>

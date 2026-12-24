@@ -220,6 +220,8 @@ interface PairLookup {
   /** The comparison list was capped: an existing comparison may not have been seen. */
   incomplete: boolean;
   listed: number;
+  /** Every stored comparison listed, offered as one-click sets when a pair is missing. */
+  stored: Comparison[];
 }
 
 /** Missing, and nothing stored about the run elsewhere: the only case creating one could fill. */
@@ -300,7 +302,7 @@ export default function LatencyLabPage() {
         return cmp.ok ? { kind: 'ok', cmp: cmp.value } : { kind: 'error', error: cmp.error };
       }),
     );
-    return { entries, incomplete: list.incomplete, listed: list.items.length };
+    return { entries, incomplete: list.incomplete, listed: list.items.length, stored: list.items };
   }, [key, createdIds]);
   const entries = comparisons.data?.entries ?? [];
   // Only a key that may create comparisons is offered to fill a truly missing one; nothing about
@@ -394,7 +396,7 @@ export default function LatencyLabPage() {
       ) : (
         <Empty>
           Choose at least two runs with Add run, or open one of the canonical experiments from the{' '}
-          <Link to={paths.overview()}>Overview</Link>.
+          <Link to={paths.overview()}>All experiments</Link>.
         </Empty>
       );
   } else if (ids.length === 1) {
@@ -436,7 +438,7 @@ export default function LatencyLabPage() {
             <Link to={paths.comparePair(instead.runA, instead.runB)}>open that comparison</Link>.
           </Notice>
         ))}
-        {creatable.length > 0 ? (
+        {creatable.length > 0 && canCreate ? (
           <Notice tag="Not compared" tone="info">
             {creatable.length} run{creatable.length === 1 ? ' has' : 's have'} no stored comparison with the baseline (A =
             baseline), nor with any other run. The server computes comparisons; this page does not.
@@ -487,6 +489,9 @@ export default function LatencyLabPage() {
             {ready && pair ? <SetSummary pair={pair} /> : null}
             <p className="note-sim">{simNoteText(dataset.data ? dataset.data.kind === 'synthetic' : null)}</p>
           </header>
+          {ready && !canCreate && comparisons.data && (creatable.length > 0 || (entries.length > 0 && !entries.some((e) => e.kind === 'ok'))) && entries.some((e) => e.kind === 'missing') ? (
+            <StoredChoices stored={comparisons.data.stored} missing={entries.filter((e) => e.kind === 'missing').length} />
+          ) : null}
           {ready ? <MetricsPanel pair={pair} state={pairState} /> : null}
           {runSet}
           {ready ? (
@@ -934,6 +939,36 @@ function VariablesPanel({ pair, state }: { pair: PairPanelProps | null; state: R
   );
 }
 
+/**
+ * A visitor without a key cannot ask the server to compare new runs, so a set of runs that were
+ * never compared ends here. Say so plainly and offer every stored pair as a one-click set.
+ */
+function StoredChoices({ stored, missing }: { stored: Comparison[]; missing: number }) {
+  const titles = useDemoTitles();
+  // The headline experiment (1 ms vs 50 ms) first, then like-for-like pairs.
+  const headline = (c: Comparison) => Number(c.label.startsWith('cost_of_latency'));
+  const pairs = [...stored].sort((x, y) => headline(y) - headline(x) || Number(y.eligibility.like_for_like) - Number(x.eligibility.like_for_like));
+  return (
+    <section className="set-choices" aria-labelledby="set-choices-title">
+      <h2 id="set-choices-title" className="set-choices-title">
+        {missing === 1 ? 'One run here was' : `${missing} runs here were`} never compared with the baseline (the first run)
+      </h2>
+      <p className="muted">
+        The server compares runs ahead of time, and the read-only demo can only show those stored comparisons. Pick one of them instead:
+      </p>
+      <ul className="set-choices-list">
+        {pairs.slice(0, 12).map((c) => (
+          <li key={c.id}>
+            <Link to={paths.compareSet({ runs: [c.run_a, c.run_b] })}>
+              {c.label === '' ? `${runLabelText(c.label_a, titles)} vs ${runLabelText(c.label_b, titles)}` : runLabelText(c.label, titles)}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 /** One sentence: the baseline's net P&L and the best and worst run against it, as served. */
 function SetSummary({ pair }: { pair: PairPanelProps }) {
   const titles = useDemoTitles();
@@ -979,7 +1014,7 @@ function MetricsPanel({ pair, state }: { pair: PairPanelProps | null; state: Rea
       caption="Values and deltas exactly as returned by the comparison of each run with the baseline. Delta is this run minus baseline. A dash means the value is undefined for that run."
     >
       {state ? <div className="set-status">{state}</div> : null}
-      {pair && !first ? <Empty>No stored comparison with the baseline is available yet.</Empty> : null}
+      {pair && !first ? <Empty>None of these runs has a stored comparison with the baseline (the first run), so there is nothing to show yet.</Empty> : null}
       {pair && first ? (
         <div className="table-scroll set-metrics-wide">
           <table className="table set-metrics">
