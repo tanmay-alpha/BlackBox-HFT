@@ -79,20 +79,26 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
   await expect(page.getByText(/^This simulation (made|lost|broke even)/)).toBeVisible();
   await shot(page, '03-forensics-run');
 
-  // Risk & Performance.
+  // Risk & P&L: the answer sentence first, plain chart titles, every metric behind "All metrics".
   await page.goto(`/risk/${a.run_id}`);
+  await expect(page.getByRole('heading', { level: 2, name: /^(Made|Lost|Broke even)/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Money over time' })).toBeVisible();
+  await page.getByText('All metrics', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Run metrics' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Risk analytics' })).toBeVisible();
   await shot(page, '04-risk-performance');
 
-  // Experiment Comparison: either a stored comparison or a locked "Create comparison".
+  // Compare two runs: either a stored comparison or a locked "Create comparison".
   await page.goto(`/compare/pair?a=${a.run_id}&b=${b.run_id}`);
   await expect(page).toHaveURL(new RegExp(`a=${a.run_id}`));
-  await expect(page.getByText(/^This simulation (made|lost|broke even)/)).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Compare two runs' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'What changed between these two runs' }).or(page.getByRole('button', { name: /^Create comparison/ }).first()),
+  ).toBeVisible();
   await shot(page, '05-compare-pair');
 
-  // Research report with its manifest.
+  // Research report: the answer at a glance, the report, the manifest behind "Reproducibility details".
   await page.goto(`/reports/${a.run_id}`);
+  await expect(page.locator('.report-answer')).toContainText(/(lost|made|broke even, at) [\d.,]+ after fees/);
   await expect(page.getByRole('article')).toContainText('BlackBox research report');
   await expect(page.getByTestId('report-manifest')).toContainText(a.run_id);
   await expect(page.getByTestId('save-report')).toHaveAttribute('aria-disabled', 'true');
