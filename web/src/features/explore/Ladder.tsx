@@ -61,8 +61,14 @@ export function Ladder({ frame, t, inst, resting, focus, names, selected, onSele
   return (
     <div className="ex-ladder">
       <p className="ex-muted">
-        Waiting sell orders (asks, top) and buy orders (bids, bottom) at <span className="ex-num">{fmtSec(frame.ts, 3)}</span>. Labelled chips are the strategy’s own
-        simulated orders.
+        Waiting sell orders (asks, top) and buy orders (bids, bottom) at <span className="ex-num">{fmtSec(t, 3)}</span>
+        {Math.abs(frame.ts - t) >= 500_000 ? (
+          <>
+            {' '}
+            (the book last changed at <span className="ex-num">{fmtSec(frame.ts, 3)}</span> and has not moved since)
+          </>
+        ) : null}
+        . Labelled chips are the strategy’s own simulated orders.
       </p>
       <table className="ex-table ex-ladder-table">
         <caption className="visually-hidden">Reconstructed order book with simulated resting orders</caption>

@@ -12,8 +12,13 @@ function Result({ o }: { o: OrderRecord | null }) {
     <>
       <span className="ex-num">{fmtSec(o.exch_arrival_ts)}</span>
       <span className="ex-muted"> → </span>
-      {outcomeWords(o)}
-      {when !== null ? <span className="ex-num"> {fmtSec(when)}</span> : null}
+      {outcomeWords(o).toLowerCase()}
+      {when !== null ? (
+        <>
+          {' at '}
+          <span className="ex-num">{fmtSec(when)}</span>
+        </>
+      ) : null}
     </>
   );
 }
