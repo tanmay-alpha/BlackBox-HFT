@@ -20,6 +20,7 @@ import {
   Badge,
   Empty,
   ErrorBox,
+  MoreInfo,
   Notice,
   Panel,
   Pill,
@@ -43,6 +44,7 @@ import {
   words,
 } from "./labels";
 import { findNeighbours } from "./neighbours";
+import { OrderStory } from "./OrderStory";
 import type { Neighbours } from "./neighbours";
 import { DecisionContext, EventList, ExplanationSteps, FillsTable, LatencyTable } from "./panels";
 import { EvidenceLedger, LEDGER_HINT } from "./EvidenceLedger";
@@ -108,7 +110,7 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
 
   const blotterLink = (
     <Link className="btn" to={paths.run(runId)} title={`Order blotter of run ${runId}`}>
-      Run blotter <span className="mono">{runId.slice(0, 12)}</span>
+      ← Back to the result<span className="mono detail-only"> {runId.slice(0, 12)}</span>
     </Link>
   );
   const openReplay = (
@@ -125,7 +127,8 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
     <TimeDigitsContext.Provider value={digits}>
       <Workspace
         context={`Order ${orderId} \u00b7 run ${runId}`}
-        layout
+        scroll
+        ownHeading
         toolbar={
           phone ? (
             // Phones: the order, the one primary action and order stepping stay in view; the run's
@@ -159,13 +162,37 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
         }
       >
         {data ? (
-          <OrderView
-            runId={runId}
-            detail={data}
-            execution={run.data ? run.data.config.execution : null}
-            runError={run.error}
-            dataset={dataset.data}
-          />
+          <div className="page fx-page">
+            <header className="hero fx-hero">
+              <p className="hero-eyebrow">
+                Order {orderId} · simulated outcome: {words(data.order.outcome)}
+              </p>
+              <h1 className="hero-title">
+                {data.order.side === "buy" ? "Buy" : "Sell"} {fmtQty(data.order.qty, data.instrument)} at{" "}
+                {fmtPrice(data.order.price_tick, data.instrument)}
+              </h1>
+              <p className="hero-lede">{data.explanation.headline}</p>
+              <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+            </header>
+            <section className="card fx-story-card" aria-labelledby="fx-story-title">
+              <h2 id="fx-story-title" className="fx-section-title">What happened, step by step</h2>
+              <OrderStory detail={data} />
+            </section>
+            <MoreInfo
+              className="fx-more"
+              summary="Explore the evidence: timelines, queue chart and every recorded event"
+            >
+              <div className="fx-workbench">
+                <OrderView
+                  runId={runId}
+                  detail={data}
+                  execution={run.data ? run.data.config.execution : null}
+                  runError={run.error}
+                  dataset={dataset.data}
+                />
+              </div>
+            </MoreInfo>
+          </div>
         ) : detail.error ? (
           detail.error instanceof ApiError && detail.error.status === 404 ? (
             <Empty>
@@ -608,11 +635,11 @@ function OrderView({
       tabs={[
         ...(phone ? [] : [{ id: "ledger" as const, label: "Known vs. estimated" }]),
         { id: "lifecycle", label: "Lifecycle" },
-        { id: "explanation", label: "Explanation", count: explanation.steps.length },
-        { id: "context", label: "Decision context" },
-        { id: "latency", label: "Latency breakdown" },
+        { id: "explanation", label: "Why", count: explanation.steps.length },
+        { id: "context", label: "Market at decision" },
+        { id: "latency", label: "Delays" },
         { id: "fills", label: "Fills", count: fills.length },
-        { id: "events", label: "Flight recorder", count: events.length },
+        { id: "events", label: "Every event", count: events.length },
       ]}
     >
       {bottomTab === "ledger" ? (

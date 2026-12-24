@@ -959,3 +959,101 @@
     min-width: var(--h-touch);
   }
 }
+
+/* ----- Answer-first order page: the story, then the evidence workbench ----- */
+.fx-section-title {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.fx-story-card {
+  margin: var(--sp-6) 0;
+}
+
+.fx-story {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fx-story-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  gap: var(--sp-3);
+  padding-bottom: var(--sp-4);
+}
+
+.fx-story-step:last-child {
+  padding-bottom: 0;
+}
+
+/* The connecting line between the dots. */
+.fx-story-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 18px;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+}
+
+.fx-story-dot {
+  width: 12px;
+  height: 12px;
+  margin: 6px 6px 0;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 4px var(--bg-1);
+}
+
+.fx-story-step[data-tone='ok'] .fx-story-dot { background: var(--ok); }
+.fx-story-step[data-tone='warn'] .fx-story-dot { background: var(--warn); }
+.fx-story-step[data-tone='error'] .fx-story-dot { background: var(--error); }
+
+.fx-story-text {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+}
+
+.fx-story-note {
+  margin: var(--sp-1) 0 0;
+  font-size: var(--text-sm);
+}
+
+.fx-story-time {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.fx-workbench {
+  display: flex;
+  height: min(90dvh, 960px);
+  min-height: 560px;
+  margin-top: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.fx-workbench > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+@media (max-width: 599px) {
+  .fx-story-step {
+    grid-template-columns: 24px 1fr;
+  }
+
+  .fx-story-time {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 0;
+  }
+}
