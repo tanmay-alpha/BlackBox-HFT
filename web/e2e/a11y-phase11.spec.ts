@@ -137,7 +137,7 @@ test.describe('study cell detail focus, phone', () => {
     [`${STUDY}?tab=matrix`, '[data-testid="study-queue-chart"] .stc-pick'],
     [`${STUDY}?tab=uncertainty`, '[data-testid="study-seed-strip"] .stc-seedvals .stc-pick'],
     ['/studies', '.stc-index-link'],
-    ['/research', '.rh-evidence > a'],
+    ['/research', '.rh-cta'],
   ] as const) {
     test(`touch targets: ${selector} on ${path} are at least 44 px tall`, async ({ page }) => {
       await page.goto(path);
@@ -217,6 +217,8 @@ async function badgeContrast(page: Page): Promise<{ text: string; ratio: number 
 }
 
 test('badges and pair states reach 4.5:1 against their surface', async ({ page }) => {
+  // Evidence badges show only in the detailed view.
+  await page.addInitScript(() => localStorage.setItem('bb.settings.v2', JSON.stringify({ detail: 'detailed' })));
   for (const path of ['/research', STUDY, `${STUDY}?cell=${CELL}`, '/queue-lab', '/market/l3-demo?tab=book', '/compare/set?demo=execution_validation']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

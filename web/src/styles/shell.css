@@ -1590,6 +1590,11 @@
   display: inline;
 }
 
+.sb-popover .sb-build-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .sb-popover .sb-seg.sb-mode:hover,
 .sb-popover .sb-seg.sb-build:hover {
   background: transparent;
@@ -1966,9 +1971,7 @@
     position: relative;
   }
 
-  .topbar .chip::after,
-  .statusbar .sb-api::after,
-  .statusbar .sb-toggle::after {
+  .topbar .chip::after {
     content: '';
     position: absolute;
     top: 50%;
@@ -1976,6 +1979,17 @@
     width: max(100% + 8px, var(--h-touch));
     height: var(--h-touch);
     transform: translate(-50%, -50%);
+  }
+
+  /* The bar sits on the viewport's bottom edge: its frames grow upwards only. */
+  .statusbar .sb-api::after,
+  .statusbar .sb-toggle::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: max(100%, var(--h-touch));
+    height: var(--h-touch);
   }
 
   .statusbar .sb-toggle {

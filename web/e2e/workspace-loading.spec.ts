@@ -32,7 +32,7 @@ test('a cold load keeps the shell and shows a busy workspace frame while the chu
   await page.goto('/sim');
   const loading = page.locator('#main [aria-busy="true"]');
   await expect(loading).toBeVisible();
-  await expect(loading.getByRole('status')).toContainText('Loading workspace');
+  await expect(loading.getByRole('status')).toContainText('Loading page');
   await expect(page.getByRole('navigation', { name: 'Workspaces' })).toBeVisible();
   await expect(page.getByTestId('access-badge')).toBeVisible();
   await expect.poll(() => chunk.held()).toBeGreaterThan(0);
@@ -51,11 +51,11 @@ test('navigating to a workspace whose chunk is not loaded yet shows the loading 
   const chunk = await hold(page, /\/assets\/DatasetsPage-[^/]*\.js$/);
   await page.getByRole('navigation', { name: 'Workspaces' }).getByRole('link', { name: 'Datasets' }).click();
   await expect(page).toHaveURL(/\/data$/);
-  await expect(page.locator('#main [aria-busy="true"]').getByRole('status')).toContainText('Loading workspace');
+  await expect(page.locator('#main [aria-busy="true"]').getByRole('status')).toContainText('Loading page');
   await expect.poll(() => chunk.held()).toBeGreaterThan(0);
   chunk.release();
   await expect(page.locator('#main [aria-busy="true"]')).toHaveCount(0);
-  await expect(page.locator('#main .ws-toolbar[role="toolbar"]')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Datasets' })).toBeVisible();
 });
 
 test('the order book replay shows its heading while the first window loads', async ({ page, request }) => {
@@ -63,7 +63,7 @@ test('the order book replay shows its heading while the first window loads', asy
   // The first window's timeline (the zero-event probe for the run span is let through).
   const windowReq = await hold(page, (url) => url.pathname.endsWith(`/runs/${run}/timeline`) && url.searchParams.get('max_events') !== '0');
   await page.goto(`/book/runs/${run}`);
-  const title = page.getByRole('heading', { level: 1, name: /^Order book replay · / });
+  const title = page.getByRole('heading', { level: 1, name: /^Watching the .* strategy trade · / });
   // The heading can render before the window request is sent: wait until it is held, then check
   // that the heading and the loading status are shown while it is.
   await expect.poll(() => windowReq.held()).toBeGreaterThan(0);

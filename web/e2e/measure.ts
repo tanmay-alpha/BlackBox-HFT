@@ -14,8 +14,7 @@
 // at 390×844, DPR 2: a 44 px `::after` centred on an 18 px table link at y = 710.5 spans
 // 697.5–741.5) measures 43: Chromium attributes the sample on the far half-pixel edge to the
 // element underneath. That 1 px is measurement, not layout. `MIN_HIT` is the Phase 3.1 acceptance
-// bar of 42 px; note it also admits frames that really are 42 px, e.g. the topbar DEMO badge (its
-// `inset` frame starts at the padding box, so the 1 px border on each side is lost).
+// bar of 42 px; note it also admits frames that really are 42 px.
 //
 // Inline links inside running prose (WCAG 2.5.8's inline exception) are reported but marked
 // `inline`, and the specs exempt them.
@@ -188,7 +187,8 @@ export async function demoIds(request: APIRequestContext): Promise<DemoIds> {
 
 /** The workspaces every responsive and keyboard story covers. */
 export const ROUTES: { name: string; path: (ids: DemoIds) => string }[] = [
-  { name: 'latency experiment', path: () => '/' },
+  { name: 'home', path: () => '/' },
+  { name: 'latency experiment', path: () => '/experiment' },
   { name: 'experiments', path: () => '/experiments' },
   { name: 'strategy lab', path: () => '/strategy' },
   { name: 'jobs', path: () => '/sim' },
