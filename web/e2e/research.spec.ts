@@ -190,9 +190,9 @@ test.describe('refused key', () => {
   test('a refused key is cleared and reported verbatim', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('access-badge').click();
-    const dialog = page.getByRole('dialog', { name: 'Research access' });
+    const dialog = page.getByRole('dialog', { name: 'Sign in with API key' });
     await dialog.getByLabel('API key').fill(`bbk_${'x'.repeat(43)}`);
-    await dialog.getByRole('button', { name: 'Use key' }).click();
+    await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('ERROR 401 unauthorized');
     expect(await page.evaluate(() => sessionStorage.getItem('bb.apiKey'))).toBeNull();
   });
