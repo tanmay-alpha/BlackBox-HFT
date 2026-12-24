@@ -8,6 +8,7 @@ import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { api, PAGE_LIMIT, saveDownload, saveText } from '../../api/client';
+import { SimNote } from '../risk/SimNote';
 import type { Report, Run, RunDetail } from '../../api/model';
 import { DataTable, type Column } from '../../components/DataTable';
 import { latencyLabel, strategyName } from '../../components/describe';
@@ -125,7 +126,7 @@ function AtAGlance({ run }: { run: RunDetail }) {
         {strategyName(run.strategy_kind)} {m.net_pnl < 0 ? 'lost' : m.net_pnl > 0 ? 'made' : 'broke even, at'} <span className="tnum">{fmtNum(Math.abs(m.net_pnl), 2)}</span> after fees; the worst
         drop from a peak was <span className="tnum">{fmtNum(m.max_drawdown, 2)}</span>, and {fmtPct(m.fill_ratio_orders)} of its {fmtInt(m.orders_submitted)} orders got a fill (traded).
       </p>
-      <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+      <SimNote datasetId={run.dataset.id} />
       <MoreInfo summary="Run settings and headline numbers">
       <dl className="kv">
         {rows.map(([k, v]) => (
