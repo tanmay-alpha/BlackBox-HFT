@@ -33,6 +33,7 @@ const ExplorePage = lazy(() => import('./features/explore/ExplorePage'));
 const StudiesPage = lazy(() => import('./features/study/StudiesPage'));
 const QueueLabPage = lazy(() => import('./features/queuelab/QueueLabPage'));
 const ResearchPage = lazy(() => import('./features/research/ResearchPage'));
+const HomePage = lazy(() => import('./features/home/HomePage'));
 
 /**
  * Redirect that keeps the query string (UI_DESIGN_SPEC.md §9.2). `to` maps the matched route
@@ -93,7 +94,8 @@ export default function App() {
       <Suspense fallback={<AppLoading />}>
       <Routes>
         <Route element={<Shell />}>
-          <Route index element={<ExplorePage />} />
+          <Route index element={<HomePage />} />
+          <Route path="experiment" element={<ExplorePage />} />
           <Route path="experiments" element={<MissionControlPage />} />
           <Route path="research" element={<ResearchPage />} />
           <Route path="data" element={<DatasetsPage />} />

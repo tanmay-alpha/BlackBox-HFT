@@ -17,8 +17,10 @@ function withQuery(path: string, query: Query = {}): string {
 }
 
 export const paths = {
-  /** The public latency experiment, the console's landing page. */
-  explore: () => '/',
+  /** The landing page: what BlackBox is, its headline result and where to go next. */
+  home: () => '/',
+  /** The public latency experiment (1 ms vs 50 ms), the guided walkthrough. */
+  explore: () => '/experiment',
   /** Research home: the investigations, each linking into the workspace holding its evidence. */
   research: () => '/research',
   /** The experiments catalogue (Mission Control). */

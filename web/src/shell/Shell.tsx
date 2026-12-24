@@ -259,7 +259,7 @@ function TopBar({
   return (
     <header className="topbar">
       <NavMenu />
-      <Link to={paths.explore()} className="brand" aria-label="BlackBox HFT, latency experiment">
+      <Link to={paths.home()} className="brand" aria-label="BlackBox HFT, home">
         <span className="brand-mark" aria-hidden="true" />
         <span className="brand-name">BlackBox HFT</span>
       </Link>

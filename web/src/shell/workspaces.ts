@@ -69,7 +69,7 @@ const under = (prefix: string) => (p: string) => p === prefix || p.startsWith(`$
 
 export const WORKSPACES: WorkspaceDef[] = [
   { id: 'research', name: 'Research home', section: 'explore', mnemonic: 'RH', chord: 'h', path: paths.research(), icon: Compass, owns: under('/research') },
-  { id: 'explore', name: 'Latency experiment', section: 'explore', mnemonic: 'LX', chord: 'e', path: paths.explore(), icon: FlaskConical, owns: (p) => p === '/' },
+  { id: 'explore', name: 'Latency experiment', section: 'explore', mnemonic: 'LX', chord: 'e', path: paths.explore(), icon: FlaskConical, owns: under('/experiment') },
   { id: 'overview', name: 'All experiments', section: 'explore', mnemonic: 'EX', chord: 'o', path: paths.overview(), icon: LayoutDashboard, owns: under('/experiments') },
   { id: 'strategy', name: 'Strategy Lab', section: 'studio', mnemonic: 'SL', chord: 'l', path: paths.strategy(), icon: SlidersHorizontal, owns: under('/strategy') },
   { id: 'sim', name: 'Jobs & Sweeps', section: 'studio', mnemonic: 'JS', chord: 'w', path: paths.sim(), icon: Cpu, owns: under('/sim') },
