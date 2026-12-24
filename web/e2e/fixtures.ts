@@ -24,7 +24,7 @@ export async function signIn(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog', { name: 'Research access' });
   await dialog.getByLabel('API key').fill(researchKey());
   await dialog.getByRole('button', { name: 'Use key' }).click();
-  await expect(page.getByTestId('access-badge')).toContainText('RESEARCH');
+  await expect(page.getByTestId('access-badge')).toHaveAttribute('data-access', 'research');
 }
 
 // An automatic fixture covers every page: no console errors, uncaught exceptions, failed requests

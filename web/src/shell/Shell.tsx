@@ -170,6 +170,7 @@ function AccessChip() {
           type="button"
           className="chip chip-research"
           data-testid="access-badge"
+          data-access="research"
           title={`Signed in with an API key: workspace ${w.workspace.name} (${w.workspace.slug}), key ${w.key?.display_prefix ?? ''}, scopes ${w.key?.scopes.join(', ') ?? ''}. Activate to change the key.`}
           onClick={access.openKeyDialog}
         >
@@ -189,6 +190,7 @@ function AccessChip() {
         type="button"
         className="chip chip-demo"
         data-testid="access-badge"
+        data-access={access.mode}
         title={
           demo
             ? 'Public demo: you can open and explore every stored result. Running new simulations needs an API key. Activate to enter one.'

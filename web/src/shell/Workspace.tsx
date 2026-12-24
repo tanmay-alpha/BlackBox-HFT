@@ -42,7 +42,7 @@ export interface WorkspaceProps {
   ownHeading?: boolean;
 }
 
-const DENSITIES: { id: Density; label: string }[] = [
+export const DENSITIES: { id: Density; label: string }[] = [
   { id: 'comfortable', label: 'Comfortable' },
   { id: 'default', label: 'Default' },
   { id: 'compact', label: 'Compact' },
@@ -64,6 +64,9 @@ export function Workspace({ context, toolbar, layout = false, children, scroll =
     setReset((n) => n + 1);
   };
 
+  // A page with no tools of its own and no panes to reset gets no toolbar row at all (row density
+  // is also in Help → Settings), so the row is never an empty band above the page.
+  const hasTools = toolbar !== undefined && toolbar !== null && toolbar !== false;
   return (
     <div className="ws">
       {ownHeading ? null : (
@@ -72,30 +75,32 @@ export function Workspace({ context, toolbar, layout = false, children, scroll =
           {context ? ` \u00b7 ${context}` : ''}
         </h1>
       )}
-      <Toolbar label={`${name} toolbar`} className="ws-toolbar">
-        {toolbar}
-        <span className="spacer" />
-        <details className="ws-more ws-view ws-density">
-          <summary title="Row density and pane layout">View</summary>
-          <div className="ws-more-body">
-            <label className="ws-view-field">
-              Row density
-              <select value={density} onChange={(e) => setDensity(e.target.value as Density)}>
-                {DENSITIES.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {layout ? (
-              <button type="button" className="ws-reset" onClick={resetLayout} title="Restore the default pane sizes of this workspace">
-                Reset layout
-              </button>
-            ) : null}
-          </div>
-        </details>
-      </Toolbar>
+      {hasTools || layout ? (
+        <Toolbar label={`${name} toolbar`} className="ws-toolbar">
+          {toolbar}
+          <span className="spacer" />
+          <details className="ws-more ws-view ws-density">
+            <summary title="Row density and pane layout">View</summary>
+            <div className="ws-more-body">
+              <label className="ws-view-field">
+                Row density
+                <select value={density} onChange={(e) => setDensity(e.target.value as Density)}>
+                  {DENSITIES.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {layout ? (
+                <button type="button" className="ws-reset" onClick={resetLayout} title="Restore the default pane sizes of this workspace">
+                  Reset layout
+                </button>
+              ) : null}
+            </div>
+          </details>
+        </Toolbar>
+      ) : null}
       <LayoutResetContext.Provider value={reset}>
         <div className={scroll ? 'ws-body ws-body-scroll' : 'ws-body'}>{children}</div>
       </LayoutResetContext.Provider>
@@ -113,7 +118,6 @@ export function Workspace({ context, toolbar, layout = false, children, scroll =
 export function WorkspaceLoading() {
   return (
     <div className="ws" aria-busy="true">
-      <div className="toolbar ws-toolbar" aria-hidden="true" />
       <div className="ws-body">
         <div className="ws-loading">
           <Spinner label="Loading page" />

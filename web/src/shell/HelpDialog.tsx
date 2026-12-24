@@ -6,7 +6,8 @@ import { fmtBytes, fmtInt } from '../components/fmt';
 import { GLOSSARY } from '../components/glossary';
 import { Dialog } from './Dialog';
 import { useHealth } from './health';
-import { useSettings } from './settings';
+import { useSettings, type Density } from './settings';
+import { DENSITIES } from './Workspace';
 import { WORKSPACES } from './workspaces';
 
 const GLOBAL_KEYS: [string, string][] = [
@@ -61,7 +62,7 @@ function KeyTable({ caption, rows }: { caption: string; rows: [string, string][]
 }
 
 export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { settings, update } = useSettings();
+  const { settings, update, density, setDensity } = useSettings();
   const { status } = useHealth();
   return (
     <Dialog open={open} onClose={onClose} title="Help, shortcuts and settings" className="help">
@@ -78,6 +79,16 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
             Detailed: every evidence label, method note, hash and nanosecond timestamp.
           </label>
         </fieldset>
+        <label className="row">
+          Table row density
+          <select value={density} onChange={(e) => setDensity(e.target.value as Density)}>
+            {DENSITIES.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="row">
           <input type="checkbox" checked={settings.singleKeys} onChange={(e) => update({ singleKeys: e.target.checked })} />
           Single-key shortcuts (?, g-chords, \, i, y). Never active while typing in a field.

@@ -22,16 +22,46 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
     .toBeGreaterThanOrEqual(2);
   const [a, b] = items;
 
-  // `/` is the latency experiment (explore.spec.ts); the experiments catalogue is `/experiments`.
+  // `/` is Home; the latency experiment is `/experiment` (explore.spec.ts); the experiments
+  // catalogue is `/experiments`.
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: /What changes when a market-making strategy/ })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /See how speed changes a trading strategy/ })).toBeVisible();
+  const nav = page.getByRole('navigation', { name: 'Workspaces' });
+  for (const name of ['Home', 'Latency experiment', 'Replay the market', 'Run a simulation', 'Results']) {
+    await expect(nav.getByRole('link', { name, exact: true })).toBeVisible();
+  }
+  // The other tools sit behind "More tools", closed by default.
+  const more = nav.getByRole('button', { name: 'More tools' });
+  await expect(more).toHaveAttribute('aria-expanded', 'false');
+  await expect(nav.getByRole('link', { name: 'Compare runs' })).toBeHidden();
+
   await page.goto('/experiments');
-  await expect(page.getByTestId('access-badge')).toContainText('DEMO');
+  // Inside "More tools": the group opens by itself.
+  await expect(more).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav.getByRole('link', { name: 'All experiments' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('access-badge')).toContainText('Demo mode');
+  await expect(page.getByRole('button', { name: 'Sign in with API key' })).toBeVisible();
+  // Simple status bar: plain words, the full details behind "Status details".
+  await expect(page.locator('.sb-api')).toContainText('Live demo');
+  await expect(page.getByRole('contentinfo', { name: 'Status' })).toContainText('Simulated results \u2014 not real trading');
+  await page.getByRole('button', { name: 'Status details' }).click();
   await expect(page.getByTestId('sb-mode')).toContainText('DEMO read-only');
-  await expect(page.locator('.sb-api')).toContainText('API ok');
-  await expect(page.getByTestId('sb-worker')).toContainText('worker');
-  await expect(page.getByRole('grid', { name: 'Recent runs' }).or(page.getByRole('table', { name: 'Recent runs' }))).toBeVisible();
+  await expect(page.getByTestId('sb-worker')).toContainText('Worker');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sb-worker')).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Recent results' })).toBeVisible();
   await shot(page, '01-overview-demo');
+
+  // Simple | Detailed persists across a reload.
+  const detail = page.getByRole('group', { name: 'Detail level' });
+  await detail.getByRole('button', { name: 'Detailed' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-detail', 'detailed');
+  await expect(page.locator('.sb-api')).toContainText('API ok');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-detail', 'detailed');
+  await expect(detail.getByRole('button', { name: 'Detailed' })).toHaveAttribute('aria-pressed', 'true');
+  await detail.getByRole('button', { name: 'Simple' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-detail', 'simple');
 
   // Strategy Lab: the submit button is locked and opens the key dialog.
   await page.goto('/strategy');
