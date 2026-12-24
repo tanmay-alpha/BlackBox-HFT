@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SubmitExperimentResult } from '../../api/model';
-import { currentJob, jobStages, jobView } from './progress';
+import { currentJob, jobStages, jobView, runReadiness } from './progress';
 import type { Job } from './progress';
 
 /** A job with only the fields the Lab reads; the rest of the wire shape is not built here. */
@@ -76,5 +76,26 @@ describe('jobView (PHASE3_REVIEW D1: a queued job is never described as already 
     expect(failed.ready).toBe(false);
     expect(failed.detail).toContain('Worker crashed.');
     expect(jobStages(failed).map((s) => s.state)).toEqual(['done', 'skipped', 'error']);
+  });
+});
+
+describe('runReadiness (PHASE3_REVIEW D2: never "Ready to run" while invalid)', () => {
+  it('blocks running while the configuration has problems', () => {
+    expect(runReadiness(1, null)).toEqual({ state: 'blocked', status: '1 thing to fix' });
+    expect(runReadiness(3, null).status).toBe('3 things to fix');
+  });
+
+  it('blocks even when an earlier submission completed', () => {
+    expect(runReadiness(2, 'completed').state).toBe('blocked');
+    expect(runReadiness(2, 'stored').status).not.toBe('Ready to run');
+  });
+
+  it('is ready when valid and reports the job phase after submission', () => {
+    expect(runReadiness(0, null)).toEqual({ state: 'ready', status: 'Ready to run' });
+    expect(runReadiness(0, 'queued')).toEqual({ state: 'submitted', status: 'Waiting to run' });
+    expect(runReadiness(0, 'running').status).toBe('Running');
+    expect(runReadiness(0, 'completed')).toEqual({ state: 'done', status: 'Results ready' });
+    expect(runReadiness(0, 'stored').state).toBe('done');
+    expect(runReadiness(0, 'failed').state).toBe('failed');
   });
 });
