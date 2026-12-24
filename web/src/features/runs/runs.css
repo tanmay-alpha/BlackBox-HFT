@@ -1,56 +1,299 @@
-/* Execution Forensics: run list and run overview (UI_DESIGN_SPEC.md §11.6). Tokens only. */
+/* Results list and run overview. Tokens only. */
 
-.runs-pick {
-  gap: var(--sp-1);
-  min-width: 24px;
+/* ----- Results list ----- */
+.runs-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
 }
 
-/* The run's label, settings and id share the first toolbar row with the actions, ellipsized
-   (full text in their titles), instead of taking a row of their own. */
-.run-context {
-  display: inline-flex;
-  flex: 1 1 320px;
+.runs-hero-actions .is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.runs-compare-bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin: var(--sp-4) 0;
+}
+
+.runs-compare-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.runs-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  margin-top: var(--sp-6);
+}
+
+.runs-group {
+  padding: 0;
+  overflow: hidden;
+}
+
+.runs-group-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.runs-group-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  display: flex;
   align-items: baseline;
+  gap: var(--sp-2);
+}
+
+.runs-group-count {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.runs-group-tools {
+  display: flex;
+  align-items: center;
   gap: var(--sp-2);
   min-width: 0;
 }
 
-.run-context-label {
+.runs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.runs-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-3) var(--sp-4);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.runs-row:first-child {
+  border-top: 0;
+}
+
+.runs-row:hover {
+  background: var(--bg-2);
+}
+
+.runs-row.is-picked {
+  background: var(--bg-selected);
+}
+
+.runs-row:has(.runs-pick) {
+  grid-template-columns: auto 1fr auto auto;
+}
+
+.runs-row-main {
   min-width: 0;
-  max-width: 32ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.runs-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-width: 44px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.runs-pick input {
+  width: 20px;
+  height: 20px;
+}
+
+.runs-pick-tag {
+  font-weight: 700;
+  color: var(--accent);
+  min-width: 1ch;
+}
+
+.runs-row-title {
+  display: inline-block;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--fg-0);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.runs-row-title:hover {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+/* The whole row is the run's link target on pointer devices. */
+.runs-row-title::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.runs-row {
+  position: relative;
+}
+
+.runs-pick,
+.runs-row-links,
+.runs-row-ids {
+  position: relative;
+  z-index: 1;
+}
+
+.runs-row-meta,
+.runs-row-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-3);
+  margin-top: var(--sp-1);
+  font-size: var(--text-sm);
   color: var(--fg-1);
 }
 
-/* KPI strip above the blotter/details split; the split takes the rest of the body. Below 960 px
-   the strip is the first block of the stacked flow instead. Its nine figures wrap into rows. */
-.run-body {
+.runs-chip {
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-2);
+  color: var(--fg-0);
+}
+
+.runs-row-pnl {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  align-items: flex-end;
+}
+
+.runs-pnl {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.runs-pnl-label {
+  font-size: var(--text-xs);
+}
+
+.runs-row-links {
+  display: flex;
+  gap: var(--sp-3);
+}
+
+.runs-row-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.runs-empty {
+  margin-top: var(--sp-6);
+  text-align: center;
+}
+
+.runs-foot {
+  display: flex;
+  gap: var(--sp-3);
+  margin: var(--sp-6) 0 var(--sp-4);
+}
+
+@media (max-width: 767px) {
+  .runs-row {
+    grid-template-columns: 1fr auto;
+  }
+
+  .runs-row:has(.runs-pick) {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .runs-row-links {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ----- Run overview ----- */
+.run-answer {
+  color: var(--fg-0);
+}
+
+.run-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
 }
 
 .run-kpis {
-  flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
-  /* Top room for the 44 px touch frame of a first-row glossary term (the stacked pane clips). */
-  padding: var(--sp-3) var(--sp-2) var(--sp-1);
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-1);
+  margin: var(--sp-6) 0;
 }
 
-.run-kpis .stat {
-  gap: 2px;
-  padding: var(--sp-1) var(--sp-2);
+.run-section-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
+.run-equity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.run-attrib {
+  font-size: var(--text-2xs);
+}
+
+.run-next {
+  margin: var(--sp-8) 0 var(--sp-6);
+}
+
+.run-next .card-grid {
+  margin-top: var(--sp-3);
+}
+
+.run-next .card-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  text-decoration: none;
+  color: var(--fg-0);
+}
+
+.run-next-primary {
+  border-color: var(--accent) !important;
+}
+
+.run-orders {
+  margin-top: var(--sp-8);
+  scroll-margin-top: var(--sp-4);
 }
 
 .run-split {
   display: flex;
-  flex: 1 1 auto;
-  min-height: 0;
+  height: min(85dvh, 860px);
+  min-height: 480px;
+  margin-top: var(--sp-3);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .run-split > * {
@@ -58,17 +301,15 @@
   min-width: 0;
 }
 
-/* The pager wraps to two rows on a phone; the scrolling rows shrink, never the pager. */
 .run-split .dt-footer {
   flex: none;
 }
 
 .run-subhead {
   margin: 0;
-  font-size: var(--text-xs);
-  line-height: var(--lh-xs);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
   font-weight: 600;
-  text-transform: uppercase;
   color: var(--fg-1);
 }
 
@@ -77,7 +318,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Inspector metadata: a full digest and its copy button. */
+/* Metadata: a full digest and its copy button. */
 .runs-copy {
   display: inline-flex;
   flex-wrap: wrap;
@@ -86,32 +327,5 @@
   min-width: 0;
 }
 
-.run-context-meta {
-  min-width: 0;
-  max-width: 48ch;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Phones: still one line, the settings ellipsized before the label (both carry the full text in
-   their titles), so the toolbar does not gain rows when the run arrives (layout shift 0.03). */
-@media (max-width: 767px) {
-  .run-context {
-    flex-basis: 200px;
-    overflow: hidden;
-  }
-
-  .run-context-label {
-    flex: 0 1 auto;
-  }
-
-  .run-context-meta {
-    flex: 0 100 auto;
-    max-width: 100%;
-  }
-
-  .run-context > :last-child {
-    flex: none;
-  }
-}
+.run-kpis .up { color: var(--up); }
+.run-kpis .down { color: var(--down); }

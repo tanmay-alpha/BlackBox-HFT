@@ -114,7 +114,7 @@ test.describe('keyed research journey', () => {
     // The run, then one order's forensics.
     await page.getByTestId('job-detail').locator('.job-run-links a').first().click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}`));
-    await expect(page.getByText(runId.slice(0, 12)).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Every order" })).toBeVisible();
     await page.locator(`a[href^="/forensics/${runId}/orders/"]`).first().click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}/orders/\\d+`));
     await expect(page.getByText('simulated outcome').first()).toBeVisible();
@@ -154,7 +154,7 @@ test.describe('keyed research journey', () => {
     await page.goto(`/forensics/${runId}`);
     await page.reload();
     await expect(page.getByTestId('access-badge')).toContainText('RESEARCH');
-    await expect(page.getByText(runId.slice(0, 12)).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Every order" })).toBeVisible();
 
     // Report snapshot of the new run.
     await page.goto(`/reports/${runId}`);
