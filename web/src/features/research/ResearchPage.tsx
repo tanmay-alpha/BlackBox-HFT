@@ -1,7 +1,8 @@
-// Research home (`/research`): five investigations, each one compact row: the research question,
-// the dataset with its provenance class, the method, one small figure and the numerical result
-// computed now from its source, the exact link into the workspace holding the evidence, the
-// limitation and the reproduction command. Sources: the verified study result (study feature's
+// Research findings (`/research`): five investigations, each one card: the question, the answer
+// in plain words, one small figure and "See the evidence", the exact link into the workspace
+// holding it. The dataset with its provenance class, the method, the full numbers, the
+// limitation and the reproduction command sit behind "How this was measured" (open in the
+// detailed view). Sources: the verified study result (study feature's
 // public loader) and the Market Data Workbench API; stored demo runs via `GET /demos` and
 // `GET /runs/{id}`. A source that fails shows its exact state; no number is cached or invented.
 // Identity and lineage rules: docs/engineering/RESEARCH_IDENTITY.md.
@@ -10,10 +11,10 @@ import { Fragment } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-import { api, describeError, isAbort } from '../../api/client';
+import { ApiError, api, describeError, isAbort, isBusy } from '../../api/client';
 import type { Demo } from '../../api/model';
 import { fmtInt, fmtNum, fmtPct, fmtPnl, fmtPp, fmtSigned } from '../../components/fmt';
-import { Badge, HashText, Spinner, useAsync, type BadgeKind } from '../../components/ui';
+import { Badge, HashText, MoreInfo, Spinner, useAsync, type BadgeKind } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
 import { marketApi, type EventDetail, type MarketSummary } from '../market/api';
@@ -107,12 +108,49 @@ interface Workbench {
   detail: EventDetail;
 }
 
+/** Attempts of a workbench read the server answers busy: the first and two retries. */
+const WORKBENCH_ATTEMPTS = 3;
+
+/**
+ * A momentary capacity refusal worth retrying: `503` with reason `busy`, or any `503` that
+ * names a `Retry-After`. Other failures end at once.
+ */
+function transientBusy(e: unknown): e is ApiError {
+  return isBusy(e) || (e instanceof ApiError && e.status === 503 && e.retryAfterS !== null);
+}
+
+function pause(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new ApiError('aborted', 'The wait before a retry was cancelled.', 0));
+    }, { once: true });
+  });
+}
+
+/** Runs a read, retrying a busy answer with backoff (Retry-After, else 1 s then 2 s, at most 5 s). */
+async function retryWhileBusy<T>(read: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (e) {
+      if (attempt >= WORKBENCH_ATTEMPTS || !transientBusy(e) || signal.aborted) throw e;
+      const seconds = Math.min(5, Math.max(1, e.retryAfterS ?? 2 ** (attempt - 1)));
+      await pause(seconds * 1000 + Math.random() * 250, signal);
+    }
+  }
+}
+
 /** The workbench demo's summary, its curated cancel-ahead example and that event's detail. */
 async function loadWorkbench(signal: AbortSignal): Promise<Workbench> {
-  const [summary, examples] = await Promise.all([marketApi.dataset(WORKBENCH_DATASET, { signal }), marketApi.examples(WORKBENCH_DATASET, { signal })]);
+  const [summary, examples] = await Promise.all([
+    retryWhileBusy(() => marketApi.dataset(WORKBENCH_DATASET, { signal }), signal),
+    retryWhileBusy(() => marketApi.examples(WORKBENCH_DATASET, { signal }), signal),
+  ]);
   const example = examples.items.find((x) => x.id === CANCEL_AHEAD_EXAMPLE);
   if (!example) throw new SourceProblem(`The workbench lists no "${CANCEL_AHEAD_EXAMPLE}" example for ${WORKBENCH_DATASET}.`);
-  const detail = await marketApi.eventDetail(WORKBENCH_DATASET, example.event_index, { orders_per_level: 100 }, { signal });
+  const detail = await retryWhileBusy(() => marketApi.eventDetail(WORKBENCH_DATASET, example.event_index, { orders_per_level: 100 }, { signal }), signal);
   return { summary, detail };
 }
 
@@ -190,21 +228,21 @@ export default function ResearchPage() {
 
   return (
     <Workspace context={null} scroll ownHeading>
-      <div className="pad-3 col rh" data-testid="research-home">
-        <header className="col rh-head">
-          <h1 className="rh-title">Research home</h1>
-          <p className="note rh-lede">
-            Five questions, each answered from its source when this page loads: market data, L3 reconstruction, the L2 view, execution assumptions,
-            simulation and sensitivity. Every row names its dataset and how the number was computed, links to the exact view holding the evidence, and
-            says what it cannot show. All data here is synthetic; no value is a forecast or a recorded execution.
+      <div className="page rh" data-testid="research-home">
+        <header className="hero rh-hero">
+          <p className="hero-eyebrow">Research</p>
+          <h1 className="hero-title">Research findings</h1>
+          <p className="hero-lede">
+            Five questions about what really drives a simulated trading strategy&rsquo;s results: hidden queue information, fees, delays and sudden
+            market stress. Each answer is computed from the data when this page opens.
           </p>
-          <details className="rh-classes">
-            <summary>
-              <span className="rh-label">Evidence classes</span>
-              {(Object.keys(EVIDENCE) as EvidenceClass[]).map((c) => (
-                <Ev key={c} c={c} />
-              ))}
-            </summary>
+          <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+          <MoreInfo summary="How to read these findings" className="rh-classes">
+            <p className="muted">
+              Every number comes from a published study or the market-data workbench, read now. Each card links to the exact view that holds its
+              evidence; &ldquo;How this was measured&rdquo; on a card gives the data, method, limitation and the command that reproduces it. The labels
+              used there mean:
+            </p>
             <dl className="rh-facts">
               {(Object.keys(EVIDENCE) as EvidenceClass[]).map((c) => (
                 <Fragment key={c}>
@@ -213,14 +251,14 @@ export default function ResearchPage() {
                 </Fragment>
               ))}
             </dl>
-          </details>
+          </MoreInfo>
         </header>
         <ol className="rh-list">
-          <QueueInvestigation view={wb} />
-          <FeeInvestigation view={fromStudy(study.data, study.error, feeEffect)} study={verified} stored={storedView} />
-          <LatencyInvestigation view={fromStudy(study.data, study.error, latencyEffect)} study={verified} stored={storedView} />
-          <RegimeInvestigation view={fromStudy(study.data, study.error, regimeEffect)} study={verified} stored={storedView} />
-          <RankingInvestigation view={fromStudy(study.data, study.error, (s) => sensitivityRanking(s, 'net_pnl'))} study={verified} />
+          <QueueInvestigation view={wb} onRetry={workbench.reload} />
+          <FeeInvestigation view={fromStudy(study.data, study.error, feeEffect)} study={verified} stored={storedView} onRetry={study.reload} />
+          <LatencyInvestigation view={fromStudy(study.data, study.error, latencyEffect)} study={verified} stored={storedView} onRetry={study.reload} />
+          <RegimeInvestigation view={fromStudy(study.data, study.error, regimeEffect)} study={verified} stored={storedView} onRetry={study.reload} />
+          <RankingInvestigation view={fromStudy(study.data, study.error, (s) => sensitivityRanking(s, 'net_pnl'))} study={verified} onRetry={study.reload} />
         </ol>
       </div>
     </Workspace>
@@ -229,72 +267,112 @@ export default function ResearchPage() {
 
 type StoredView = { state: 'loading' } | { state: 'failed'; message: string } | { state: 'ready'; value: Stored };
 
-// ----- row frame -------------------------------------------------------------------------------
+// ----- card frame ------------------------------------------------------------------------------
+
+/** Failure kinds that mean the source answered but did not verify: shown as a real problem. */
+const UNVERIFIED = new Set<string>(['hash_mismatch', 'unsupported_contract', 'invalid', 'inconsistent', 'integrity_failed']);
 
 interface RowProps<T> {
   id: string;
   question: string;
+  view: View<T>;
+  /** The answer in one or two plain sentences. */
+  answer: (v: T) => ReactNode;
+  figure: (v: T) => ReactNode;
+  /** The view holding the evidence, opened by "See the evidence". */
+  evidence: (v: T) => { to: string; label: string };
+  /** Everything else: the full numbers, the data, method, limitation, related views and reproduction. */
+  result: (v: T) => ReactNode;
   dataset: ReactNode;
   method: ReactNode;
-  view: View<T>;
-  figure: (v: T) => ReactNode;
-  result: (v: T) => ReactNode;
-  evidence: (v: T) => ReactNode;
+  related?: (v: T) => ReactNode;
   limitation: ReactNode;
   reproduce: string | null;
-  /** Raw values for checks, as `data-*` attributes of the row. */
+  loadingLabel?: string;
+  onRetry?: () => void;
+  /** Raw values for checks, as `data-*` attributes of the card. */
   data?: (v: T) => Record<string, string | number>;
 }
 
-function Investigation<T>({ id, question, dataset, method, view, figure, result, evidence, limitation, reproduce, data }: RowProps<T>) {
+function Investigation<T>(p: RowProps<T>) {
+  const { id, question, view, data } = p;
   const attrs = view.state === 'ready' && data ? Object.fromEntries(Object.entries(data(view.value)).map(([k, v]) => [`data-${k}`, String(v)])) : {};
+  const link = view.state === 'ready' ? p.evidence(view.value) : null;
   return (
-    <li className="rh-row" id={id} data-testid={`rh-${id}`} data-state={view.state} aria-labelledby={`${id}-q`} {...attrs}>
-      <div className="rh-ask col">
+    <li className="card rh-card" id={id} data-testid={`rh-${id}`} data-state={view.state} aria-labelledby={`${id}-q`} {...attrs}>
+      <div className="rh-main">
         <h2 className="rh-q" id={`${id}-q`}>
           {question}
         </h2>
-        <dl className="rh-facts">
-          <dt>Dataset</dt>
-          <dd>{dataset}</dd>
-          <dt>Method</dt>
-          <dd>{method}</dd>
-        </dl>
-      </div>
-      <div className="rh-answer col">
-        {view.state === 'loading' ? <Spinner label="Reading the source" /> : null}
-        {view.state === 'failed' ? (
+        {view.state === 'loading' ? <Spinner label={p.loadingLabel ?? 'Loading this finding'} /> : null}
+        {view.state === 'failed' && !UNVERIFIED.has(view.kind) ? (
+          <div className="rh-wait" role="status" data-testid="rh-source-error" data-kind={view.kind}>
+            <p>This example could not load right now; the server may be busy or waking up. It usually answers again within a minute.</p>
+            {p.onRetry ? (
+              <button type="button" className="cta-secondary" onClick={p.onRetry}>
+                Try again
+              </button>
+            ) : null}
+            <p className="muted small detail-only">
+              {view.message}
+            </p>
+          </div>
+        ) : null}
+        {view.state === 'failed' && UNVERIFIED.has(view.kind) ? (
           <div className="error-box" role="alert" data-testid="rh-source-error" data-kind={view.kind}>
-            <div className="error-box-head">{view.head}</div>
-            <div className="error-box-message">{view.message}</div>
+            <div className="error-box-head">This finding cannot be shown: its source did not pass verification, so no number from it is used.</div>
+            <div className="error-box-message">
+              {view.head}. {view.message}
+            </div>
           </div>
         ) : null}
         {view.state === 'ready' ? (
           <>
-            <figure className="rh-figure">{figure(view.value)}</figure>
-            <div className="rh-result" data-testid="rh-result">
-              {result(view.value)}
+            <div className="rh-answer" data-testid="rh-result">
+              {p.answer(view.value)}
             </div>
+            {link ? (
+              <Link className="rh-cta" to={link.to} title={link.label} data-testid="rh-link-primary">
+                See the evidence <span aria-hidden="true">→</span>
+                <span className="visually-hidden">: {link.label}</span>
+              </Link>
+            ) : null}
           </>
         ) : null}
       </div>
-      <div className="rh-trail col">
-        <div className="rh-evidence" data-testid="rh-evidence">
-          <span className="rh-label">Evidence</span>
-          {view.state === 'ready' ? evidence(view.value) : <span className="note">Shown once the source is read.</span>}
-        </div>
-        <p className="note rh-limit">
-          <span className="rh-label">Limitation</span> {limitation}
-        </p>
-        {reproduce ? (
+      {view.state === 'ready' ? <figure className="rh-figure">{p.figure(view.value)}</figure> : <div className="rh-figure rh-figure-empty" aria-hidden="true" />}
+      <MoreInfo summary="How this was measured" className="rh-more">
+        <dl className="rh-facts">
+          {view.state === 'ready' ? (
+            <>
+              <dt>In numbers</dt>
+              <dd className="rh-result">{p.result(view.value)}</dd>
+            </>
+          ) : null}
+          <dt>Data</dt>
+          <dd>{p.dataset}</dd>
+          <dt>Method</dt>
+          <dd>{p.method}</dd>
+          <dt>Limitation</dt>
+          <dd>{p.limitation}</dd>
+          {view.state === 'ready' && p.related ? (
+            <>
+              <dt>Related</dt>
+              <dd className="rh-evidence" data-testid="rh-evidence">
+                {p.related(view.value)}
+              </dd>
+            </>
+          ) : null}
+        </dl>
+        {p.reproduce ? (
           <details className="rh-repro">
-            <summary>Reproduce</summary>
+            <summary>Reproduce from the command line</summary>
             <pre className="mono small rh-pre" data-testid="rh-reproduce">
-              {reproduce}
+              {p.reproduce}
             </pre>
           </details>
         ) : null}
-      </div>
+      </MoreInfo>
     </li>
   );
 }
@@ -348,12 +426,14 @@ const pctBar = (v: number, max: number) => `${max > 0 ? Math.max(0, Math.min(100
 
 // ----- (a) L2 vs L3 ----------------------------------------------------------------------------
 
-function QueueInvestigation({ view }: { view: View<{ summary: MarketSummary; result: CancelAhead }> }) {
+function QueueInvestigation({ view, onRetry }: { view: View<{ summary: MarketSummary; result: CancelAhead }>; onRetry: () => void }) {
   const summary = view.state === 'ready' ? view.value.summary : null;
   return (
     <Investigation
       id="l2-queue"
-      question="Why does L2 hide queue information?"
+      question="Why can’t the usual order-book view show your place in line?"
+      loadingLabel="Still loading this example"
+      onRetry={onRetry}
       dataset={
         summary ? (
           <span className="rh-ds">
@@ -382,11 +462,32 @@ function QueueInvestigation({ view }: { view: View<{ summary: MarketSummary; res
         'next-ahead-after': r.nextBehind?.after.shares_ahead ?? '',
       })}
       figure={({ result: r }) => <CancelFigure r={r} />}
+      answer={({ result: r }) => (
+        <>
+          <p className="rh-lead">
+            The usual view (L2, total shares per price) only sees a total change; it cannot tell who moved up the line.
+          </p>
+          <p>
+            When one order cancelled at {r.side === 'buy' ? 'the bid' : 'the ask'}, L2 saw the total change by{' '}
+            <span className="num" data-testid="rh-l2-delta">{fmtSigned(r.l2.delta, 0)}</span> shares. The order-by-order view (L3) shows it was{' '}
+            <span className="num">{r.position}</span> of <span className="num">{r.levelOrders}</span> in line
+            {r.nextBehind ? (
+              <>
+                , so the next order now waits behind fewer shares:{' '}
+                <span className="num" data-testid="rh-ahead-change">
+                  {fmtInt(r.nextBehind.before.shares_ahead)} → {fmtInt(r.nextBehind.after.shares_ahead)}
+                </span>
+              </>
+            ) : null}
+            .
+          </p>
+        </>
+      )}
       result={({ result: r }) => (
         <>
           <p>
             <strong>L2</strong>: {r.side === 'buy' ? 'bid' : 'ask'} {fmtPrice4(r.price4)} went from <span className="num">{fmtInt(r.l2.before)}</span> to{' '}
-            <span className="num">{fmtInt(r.l2.after)}</span> shares (<span className="num" data-testid="rh-l2-delta">{fmtSigned(r.l2.delta, 0)}</span>), one
+            <span className="num">{fmtInt(r.l2.after)}</span> shares (<span className="num">{fmtSigned(r.l2.delta, 0)}</span>), one
             order fewer. Nothing says where in the queue it left.
           </p>
           <p>
@@ -399,7 +500,7 @@ function QueueInvestigation({ view }: { view: View<{ summary: MarketSummary; res
               <>
                 {' '}
                 Next in line, <span className="mono">{r.nextBehind.order_ref}</span>: shares ahead{' '}
-                <span className="num" data-testid="rh-ahead-change">
+                <span className="num">
                   {fmtInt(r.nextBehind.before.shares_ahead)} → {fmtInt(r.nextBehind.after.shares_ahead)}
                 </span>
                 .
@@ -408,11 +509,10 @@ function QueueInvestigation({ view }: { view: View<{ summary: MarketSummary; res
           </p>
         </>
       )}
-      evidence={({ result: r }) => (
-        <Link to={paths.marketDataset(WORKBENCH_DATASET, { tab: 'book', event: r.eventIndex, example: CANCEL_AHEAD_EXAMPLE })} data-testid="rh-link-primary">
-          Event #{fmtInt(r.eventIndex)} in the workbench, before/after book
-        </Link>
-      )}
+      evidence={({ result: r }) => ({
+        to: paths.marketDataset(WORKBENCH_DATASET, { tab: 'book', event: r.eventIndex, example: CANCEL_AHEAD_EXAMPLE }),
+        label: `Event #${fmtInt(r.eventIndex)} in the market-data workbench, before and after`,
+      })}
       limitation={
         <>
           Synthetic messages from a seeded generator, not exchange data. The queue is reconstructed from full order-level messages; with real L2
@@ -447,8 +547,8 @@ function CancelFigure({ r }: { r: CancelAhead }) {
         </span>
         <span className="num">{fmtInt(r.l2.after)}</span>
       </div>
-      <figcaption className="note small">
-        Level shares on one scale. <span className="rh-key rh-seg-ahead" /> ahead <span className="rh-key rh-seg-gone" /> deleted{' '}
+      <figcaption className="rh-caption">
+        Shares waiting at one price. <span className="rh-key rh-seg-ahead" /> ahead <span className="rh-key rh-seg-gone" /> cancelled{' '}
         <span className="rh-key rh-seg-behind" /> behind. L2 sees only the bar length.
       </figcaption>
     </>
@@ -457,11 +557,12 @@ function CancelFigure({ r }: { r: CancelAhead }) {
 
 // ----- (b) fees ----------------------------------------------------------------------------------
 
-function FeeInvestigation({ view, study, stored }: { view: View<FeeEffect>; study: StudyResult | null; stored: StoredView }) {
+function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
   return (
     <Investigation
+      onRetry={onRetry}
       id="fees"
-      question="How do fees affect market-making P&L?"
+      question="How do trading fees change a market maker’s profit?"
       dataset={<StudyDataset study={study} />}
       method={
         <>
@@ -473,25 +574,34 @@ function FeeInvestigation({ view, study, stored }: { view: View<FeeEffect>; stud
       view={view}
       data={(v) => ({ gross: v.baseline.gross, fees: v.baseline.fees, net: v.baseline.net, 'run-id': v.baseline.runId })}
       figure={(v) => <FeeFigure v={v} />}
+      answer={(v) => (
+        <>
+          <p className="rh-lead">
+            Fees eat into the trading result: in{' '}
+            <span className="num">{v.feesExceedGross}</span> of <span className="num">{v.regimes.length}</span> market conditions they cost more than
+            the trading itself made or lost.
+          </p>
+          <p>
+            In the baseline run the trading result before fees was <span className="num">{fmtPnl(v.baseline.gross)}</span>; the strategy paid{' '}
+            <span className="num">{fmtNum(v.baseline.fees, 4)}</span> in fees, leaving a profit after fees (net P&amp;L) of{' '}
+            <span className="num" data-testid="rh-net">
+              {fmtPnl(v.baseline.net)}
+            </span>
+            .
+          </p>
+        </>
+      )}
       result={(v) => (
         <p>
           Gross <span className="num">{fmtPnl(v.baseline.gross)}</span>, fees paid <span className="num">{fmtNum(v.baseline.fees, 4)}</span>, net{' '}
-          <span className="num" data-testid="rh-net">
-            {fmtPnl(v.baseline.net)}
-          </span>{' '}
+          <span className="num">{fmtPnl(v.baseline.net)}</span>{' '}
           (quote currency, one session, {fmtInt(v.baseline.fills)} simulated fills
           {v.feeRates ? `, maker ${bp(v.feeRates.maker)} / taker ${bp(v.feeRates.taker)}` : ''}). Fees exceed the absolute gross P&L in{' '}
           <span className="num">{v.feesExceedGross}</span> of <span className="num">{v.regimes.length}</span> regime baselines.
         </p>
       )}
-      evidence={(v) => (
-        <>
-          <Link to={paths.study(STUDY_ID, { metric: 'fees', cell: runCellKey(v.baseline.runId) })} data-testid="rh-link-primary">
-            Baseline run {v.baseline.runId} in the study
-          </Link>
-          <RelatedDemo stored={stored} demoId="gross_vs_net" />
-        </>
-      )}
+      evidence={(v) => ({ to: paths.study(STUDY_ID, { metric: 'fees', cell: runCellKey(v.baseline.runId) }), label: `Baseline run ${v.baseline.runId} in the study` })}
+      related={() => <RelatedDemo stored={stored} demoId="gross_vs_net" />}
       limitation={
         <>
           Gross is the same simulated fills before fees, not a separately simulated zero-fee run. Fills are modelled on synthetic data; a session
@@ -519,7 +629,7 @@ function FeeFigure({ v }: { v: FeeEffect }) {
           <SignedBar key={i.label} label={i.label} value={i.value} max={max} text={fmtPnl(i.value)} />
         ))}
       </div>
-      <figcaption className="note small">Quote currency on one scale around zero; baseline run {v.baseline.runId}.</figcaption>
+      <figcaption className="rh-caption">Baseline run, in quote currency, on one scale around zero.</figcaption>
     </>
   );
 }
@@ -541,9 +651,10 @@ function SignedBar({ label, value, max, text }: { label: string; value: number; 
 
 // ----- (c) latency -------------------------------------------------------------------------------
 
-function LatencyInvestigation({ view, study, stored }: { view: View<LatencyEffect>; study: StudyResult | null; stored: StoredView }) {
+function LatencyInvestigation({ view, study, stored, onRetry }: { view: View<LatencyEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
   return (
     <Investigation
+      onRetry={onRetry}
       id="latency"
       question="What changes when orders arrive late?"
       dataset={<StudyDataset study={study} />}
@@ -562,14 +673,36 @@ function LatencyInvestigation({ view, study, stored }: { view: View<LatencyEffec
         'feed-fill-rate': v.feedDelay?.fillRate.value ?? '',
       })}
       figure={(v) => <LatencyFigure v={v} />}
+      answer={(v) =>
+        v.slowEntry ? (
+          <>
+            <p className="rh-lead">
+              {v.slowEntry.fillRate.value < v.reference.fillRate.value
+                ? 'Delayed orders trade less often.'
+                : 'A longer delay did not lower how often orders traded here.'}
+            </p>
+            <p>
+              With a 10 ms delay (latency) instead of 1 ms, the share of orders that traded (fill rate) went from{' '}
+              <span className="num">{fmtPct(v.reference.fillRate.value)}</span> to{' '}
+              <span className="num" data-testid="rh-slow-fill">
+                {fmtPct(v.slowEntry.fillRate.value)}
+              </span>
+              .
+              {v.slowEntry.net.value > v.reference.net.value && v.slowEntry.fees.value < v.reference.fees.value
+                ? ' Profit after fees still rose, because fewer trades paid fewer fees.'
+                : null}
+            </p>
+          </>
+        ) : (
+          <p className="rh-lead">The study has no 10 ms entry-delay level; the full numbers are under &ldquo;How this was measured&rdquo;.</p>
+        )
+      }
       result={(v) => (
         <p>
           {v.slowEntry ? (
             <>
               Entry latency 10 ms: fill rate <span className="num">{fmtPct(v.reference.fillRate.value)}</span> →{' '}
-              <span className="num" data-testid="rh-slow-fill">
-                {fmtPct(v.slowEntry.fillRate.value)}
-              </span>{' '}
+              <span className="num">{fmtPct(v.slowEntry.fillRate.value)}</span>{' '}
               (<span className="num">{fmtPp(v.slowEntry.fillRate.value - v.reference.fillRate.value)}</span>), net P&L{' '}
               <span className="num">{fmtPnl(v.reference.net.value)}</span> → <span className="num">{fmtPnl(v.slowEntry.net.value)}</span>, fees{' '}
               <span className="num">{fmtNum(v.reference.fees.value, 4)}</span> → <span className="num">{fmtNum(v.slowEntry.fees.value, 4)}</span> paid.{' '}
@@ -587,17 +720,11 @@ function LatencyInvestigation({ view, study, stored }: { view: View<LatencyEffec
           {v.rows.some((r) => r.fillRate.interval) ? 'Stochastic levels are seed means with 95% intervals in the figure.' : null}
         </p>
       )}
-      evidence={(v) => (
-        <>
-          <Link
-            to={paths.study(STUDY_ID, { metric: 'fill_rate', cell: groupCellKey(v.slowEntry?.group ?? v.rows[v.rows.length - 1].group) })}
-            data-testid="rh-link-primary"
-          >
-            {v.slowEntry ? latencyLabel(v.slowEntry.group.latency) : v.rows[v.rows.length - 1].label} in the study
-          </Link>
-          <RelatedDemo stored={stored} demoId="cost_of_latency" />
-        </>
-      )}
+      evidence={(v) => ({
+        to: paths.study(STUDY_ID, { metric: 'fill_rate', cell: groupCellKey(v.slowEntry?.group ?? v.rows[v.rows.length - 1].group) }),
+        label: `${v.slowEntry ? latencyLabel(v.slowEntry.group.latency) : v.rows[v.rows.length - 1].label} in the study`,
+      })}
+      related={() => <RelatedDemo stored={stored} demoId="cost_of_latency" />}
       limitation={
         <>
           Latency shapes are assumptions, not measured venue latencies. Each level replays one 30 s synthetic market; seed intervals cover only latency
@@ -618,8 +745,8 @@ function LatencyFigure({ v }: { v: LatencyEffect }) {
           <DotRow key={`${r.group.latency}|${r.group.feed_offset_ns}`} label={r.label} value={r.fillRate.value} max={max} text={fmtPct(r.fillRate.value)} reference={r.reference} interval={r.fillRate.interval} />
         ))}
       </div>
-      <figcaption className="note small">
-        Fill rate, 0 to {fmtPct(max)}; the square and bold label mark the reference; bars mark 95% seed intervals where the level is stochastic.
+      <figcaption className="rh-caption">
+        Share of orders that traded, 0 to {fmtPct(max)}. The square marks the 1 ms reference; grey bars show the range across random seeds.
       </figcaption>
     </>
   );
@@ -642,11 +769,12 @@ function DotRow({ label, value, max, text, reference, interval }: { label: strin
 
 // ----- (d) liquidity shock ----------------------------------------------------------------------
 
-function RegimeInvestigation({ view, study, stored }: { view: View<RegimeEffect>; study: StudyResult | null; stored: StoredView }) {
+function RegimeInvestigation({ view, study, stored, onRetry }: { view: View<RegimeEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
   return (
     <Investigation
+      onRetry={onRetry}
       id="regime"
-      question="How does a liquidity shock affect fills?"
+      question="What happens to trading when the market suddenly thins out?"
       dataset={<StudyDataset study={study} regimes />}
       method={
         <>
@@ -661,12 +789,29 @@ function RegimeInvestigation({ view, study, stored }: { view: View<RegimeEffect>
         return { 'ref-fill-rate': v.reference.fillRate, 'depletion-fill-rate': at('liquidity_depletion'), 'wide-fill-rate': at('widening_spreads') };
       }}
       figure={(v) => <RegimeFigure v={v} />}
+      answer={(v) => (
+        <>
+          <p className="rh-lead">
+            {regimeLead(v)}
+          </p>
+          <p>
+            In a normal market <span className="num">{fmtPct(v.reference.fillRate)}</span> of orders traded.{' '}
+            {v.rows
+              .filter((r) => r.shock)
+              .map((r) => (
+                <span key={r.regime} data-testid={`rh-regime-${r.regime}`}>
+                  {r.label}: <span className="num">{fmtPct(r.fillRate)}</span>.{' '}
+                </span>
+              ))}
+          </p>
+        </>
+      )}
       result={(v) => (
         <p>
           {v.rows
             .filter((r) => r.shock)
             .map((r) => (
-              <span key={r.regime} data-testid={`rh-regime-${r.regime}`}>
+              <span key={r.regime}>
                 {r.label}: fill rate <span className="num">{fmtPct(r.fillRate)}</span> (<span className="num">{fmtPp(r.fillRate - v.reference.fillRate)}</span>{' '}
                 vs {fmtPct(v.reference.fillRate)}), net <span className="num">{fmtPnl(r.net)}</span>.{' '}
               </span>
@@ -675,18 +820,10 @@ function RegimeInvestigation({ view, study, stored }: { view: View<RegimeEffect>
         </p>
       )}
       evidence={(v) => {
-        const depletion = v.rows.find((r) => r.regime === 'liquidity_depletion') ?? v.rows.find((r) => r.shock);
-        return (
-          <>
-            {depletion ? (
-              <Link to={paths.study(STUDY_ID, { metric: 'fill_rate', cell: runCellKey(depletion.runId) })} data-testid="rh-link-primary">
-                {depletion.label} baseline run in the study
-              </Link>
-            ) : null}
-            <AnchorLinks v={v} stored={stored} />
-          </>
-        );
+        const depletion = v.rows.find((r) => r.regime === 'liquidity_depletion') ?? v.rows.find((r) => r.shock) ?? v.rows[0];
+        return { to: paths.study(STUDY_ID, { metric: 'fill_rate', cell: runCellKey(depletion.runId) }), label: `${depletion.label} baseline run in the study` };
       }}
+      related={(v) => <AnchorLinks v={v} stored={stored} />}
       limitation={
         <>
           The regimes are generator interventions, not historical crash reconstructions. Different events per regime: differences are not
@@ -696,6 +833,15 @@ function RegimeInvestigation({ view, study, stored }: { view: View<RegimeEffect>
       reproduce={studyRepro(study, ['# regime baselines: cells with design regime_baseline in <out>/public/study-result.json'])}
     />
   );
+}
+
+/** The plain headline of (d): how far the shock regimes' fill rates moved from the reference. */
+function regimeLead(v: RegimeEffect): string {
+  const shocks = v.rows.filter((r) => r.shock);
+  const largest = Math.max(...shocks.map((r) => Math.abs(r.fillRate - v.reference.fillRate)));
+  if (largest < 0.01) return 'A sudden thinning of the market barely changed how often the strategy’s orders traded.';
+  if (shocks.every((r) => r.fillRate < v.reference.fillRate)) return 'When the market thins out, fewer of the strategy’s orders trade.';
+  return 'A sudden thinning of the market changes how often the strategy’s orders trade.';
 }
 
 /** Stored demo comparisons of a normal and a shocked anchor run, linked only when both match by config and dataset hash. */
@@ -739,8 +885,8 @@ function RegimeFigure({ v }: { v: RegimeEffect }) {
           <DotRow key={r.regime} label={r.label} value={r.fillRate} max={max} text={fmtPct(r.fillRate)} reference={r.reference} />
         ))}
       </div>
-      <figcaption className="note small">
-        Fill rate of each regime's baseline run, 0 to {fmtPct(max)}; the square marks the reference ({v.reference.label}).
+      <figcaption className="rh-caption">
+        Share of orders that traded in each market condition, 0 to {fmtPct(max)}. The square marks {v.reference.label.toLowerCase()}.
       </figcaption>
     </>
   );
@@ -750,11 +896,12 @@ function RegimeFigure({ v }: { v: RegimeEffect }) {
 
 const RANK_SHOWN = 5;
 
-function RankingInvestigation({ view, study }: { view: View<SensitivityRanking>; study: StudyResult | null }) {
+function RankingInvestigation({ view, study, onRetry }: { view: View<SensitivityRanking>; study: StudyResult | null; onRetry: () => void }) {
   return (
     <Investigation
+      onRetry={onRetry}
       id="ranking"
-      question="Which execution assumptions change the result most?"
+      question="Which assumption changes the result the most?"
       dataset={<StudyDataset study={study} />}
       method={
         <>
@@ -766,12 +913,23 @@ function RankingInvestigation({ view, study }: { view: View<SensitivityRanking>;
       view={view}
       data={(v) => ({ 'top-delta': v.ranked[0].delta, 'top-cell': groupCellKey(v.ranked[0].group), ranked: v.ranked.length, baseline: v.baseline.value })}
       figure={(v) => <RankFigure v={v} />}
+      answer={(v) => (
+        <>
+          <p className="rh-lead">
+            <strong>{v.ranked[0].label}</strong> moves the result more than any other single assumption.
+          </p>
+          <p>
+            Changing it alone shifts profit after fees (net P&amp;L) by{' '}
+            <span className="num" data-testid="rh-top-delta">
+              {fmtPnl(v.ranked[0].delta)}
+            </span>
+            , against <span className="num">{fmtPnl(v.baseline.value)}</span> for the baseline.
+          </p>
+        </>
+      )}
       result={(v) => (
         <p>
-          Largest change: <strong>{v.ranked[0].label}</strong>, net P&L{' '}
-          <span className="num" data-testid="rh-top-delta">
-            {fmtPnl(v.ranked[0].delta)}
-          </span>{' '}
+          Largest change: <strong>{v.ranked[0].label}</strong>, net P&L <span className="num">{fmtPnl(v.ranked[0].delta)}</span>{' '}
           against <span className="num">{fmtPnl(v.baseline.value)}</span>
           {v.ranked[0].fillRateDelta !== null ? (
             <>
@@ -788,11 +946,7 @@ function RankingInvestigation({ view, study }: { view: View<SensitivityRanking>;
           {v.excluded.length ? `; left out without a value: ${v.excluded.join(', ')}` : ''}.
         </p>
       )}
-      evidence={(v) => (
-        <Link to={paths.study(STUDY_ID, { metric: 'net_pnl', cell: groupCellKey(v.ranked[0].group) })} data-testid="rh-link-primary">
-          {v.ranked[0].label} in the study
-        </Link>
-      )}
+      evidence={(v) => ({ to: paths.study(STUDY_ID, { metric: 'net_pnl', cell: groupCellKey(v.ranked[0].group) }), label: `${v.ranked[0].label} in the study` })}
       limitation={
         <>
           A ranking of model sensitivity on one synthetic market, not of which assumption is true. Changes are against one baseline; interactions
@@ -817,8 +971,8 @@ function RankFigure({ v }: { v: SensitivityRanking }) {
           </li>
         ))}
       </ol>
-      <figcaption className="note small">
-        Change in net P&L against the baseline ({fmtPnl(v.baseline.value)}), top {shown.length} of {v.ranked.length}, on one scale around zero.
+      <figcaption className="rh-caption">
+        Change in profit after fees against the baseline, top {shown.length} of {v.ranked.length}, on one scale around zero.
       </figcaption>
     </>
   );

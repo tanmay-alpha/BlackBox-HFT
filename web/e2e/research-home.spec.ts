@@ -1,8 +1,8 @@
-// Research home (`/research`, docs/engineering/RESEARCH_IDENTITY.md): five investigations whose
+// Research findings (`/research`, docs/engineering/RESEARCH_IDENTITY.md): five investigations whose
 // numbers equal the sources they are read from (the published study artefact, the workbench event
 // detail API), whose evidence links land on the exact state they name with Back/Forward
 // restoring it, and whose failure states are visible: a tampered study is refused in every row
-// that reads it, a busy workbench API is shown as such, and no number is shown from either.
+// that reads it, a busy workbench API is retried and then shown calmly, and no number is shown from either.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -81,10 +81,14 @@ test.describe('research home', () => {
     const topCell = `group.${top.a.regime}.${top.a.queue_model}.${top.a.latency}.${top.a.feed_offset_ns}`;
 
     await page.goto('/research');
-    await expect(page.getByRole('heading', { level: 1, name: 'Research home' })).toBeVisible();
-    await expect(page).toHaveTitle('Research home \u2014 BlackBox HFT');
+    await expect(page.getByRole('heading', { level: 1, name: 'Research findings' })).toBeVisible();
+    await expect(page).toHaveTitle(/ \u2014 BlackBox HFT$/);
+    await expect(page.getByText('Simulated results on synthetic market data — not real trading.')).toBeVisible();
     await ready(page);
     await shot(page, 'research-home');
+    // Simple view: the answer and "See the evidence" are visible; the method sits behind a closed disclosure.
+    await expect(row(page, 'fees').getByTestId('rh-link-primary')).toHaveText(/See the evidence/);
+    await expect(row(page, 'fees').getByText('Method', { exact: true })).toBeHidden();
 
     // (a) L2 vs L3: the API's numbers, raw and as printed.
     const a = row(page, 'l2-queue');
@@ -155,20 +159,15 @@ test.describe('research home', () => {
     await ready(page);
 
     // (d) the stored demo pair (both anchors matched by config and dataset hash) opens the comparison.
+    await d.getByText('How this was measured').click();
     await d.getByRole('link', { name: /Liquidity depletion vs normal, comparison/ }).click();
     await page.waitForURL(/\/compare\/pair\?a=253bbc23b342f373&b=88e0971baa6491ab$/);
     await page.goBack();
     await ready(page);
   });
 
-  test('reachable from Explore, the rail and the command palette; studies have their own title', async ({ page }) => {
+  test('reachable from the command palette and from a study; studies have their own title', async ({ page }) => {
     await page.goto('/');
-    await page.getByText('Research views', { exact: true }).click();
-    await page.getByRole('link', { name: 'Research home: five investigations' }).click();
-    await page.waitForURL(/\/research$/);
-    await page.goBack();
-    await page.waitForURL((u) => u.pathname === '/');
-
     await page.keyboard.press('Control+k');
     const palette = page.getByRole('combobox', { name: 'Search or run a command' });
     await palette.fill('Execution studies');
@@ -176,7 +175,8 @@ test.describe('research home', () => {
     await page.waitForURL(/\/studies$/);
     await expect(page).toHaveTitle(/^Execution studies \u00b7 Studies \u2014 BlackBox HFT$/);
 
-    await page.getByRole('link', { name: 'Research home' }).first().click();
+    await page.getByTestId('study-index').getByRole('link', { name: 'Execution model validation' }).click();
+    await page.locator('.stc-findings').getByRole('link', { name: 'Research findings' }).click();
     await page.waitForURL(/\/research$/);
     await ready(page);
   });
@@ -204,7 +204,26 @@ test.describe('research home', () => {
   test.describe('workbench unavailable', () => {
     test.use({ allowStatus: [503] });
 
-    test('a busy workbench API is shown as such, with no number from it', async ({ page }) => {
+    test('a busy answer is retried and the example then loads', async ({ page }) => {
+      let refusals = 0;
+      await page.route('**/api/v1/market/datasets/l3-demo/examples', (route) => {
+        if (refusals++ > 0) return route.continue();
+        return route.fulfill({
+          status: 503,
+          contentType: 'application/json',
+          headers: { 'Retry-After': '1' },
+          body: JSON.stringify({ error: { code: 'unavailable', message: 'The heavy-read capacity is busy; retry shortly.', details: { reason: 'busy' } } }),
+        });
+      });
+      await page.goto('/research');
+      const a = row(page, 'l2-queue');
+      await expect(a.getByText('Still loading this example')).toBeVisible();
+      await expect(a).toHaveAttribute('data-state', 'ready', { timeout: 15_000 });
+      expect(refusals).toBe(2);
+      await expect(a.getByRole('alert')).toHaveCount(0);
+    });
+
+    test('a workbench that stays unavailable is shown calmly, with no number from it', async ({ page }) => {
       await page.route('**/api/v1/market/datasets/l3-demo/examples', (route) =>
         route.fulfill({
           status: 503,
@@ -215,6 +234,9 @@ test.describe('research home', () => {
       await page.goto('/research');
       const a = row(page, 'l2-queue');
       await expect(a).toHaveAttribute('data-state', 'failed');
+      await expect(a.getByTestId('rh-source-error')).toHaveAttribute('role', 'status');
+      await expect(a.getByTestId('rh-source-error')).toContainText('could not load right now');
+      await expect(a.getByRole('button', { name: 'Try again' })).toBeVisible();
       await expect(a.getByTestId('rh-source-error')).toContainText('The heavy-read capacity is busy; retry shortly.');
       await expect(a.getByTestId('rh-result')).toHaveCount(0);
       await expect(a).not.toHaveAttribute('data-l2-delta');
