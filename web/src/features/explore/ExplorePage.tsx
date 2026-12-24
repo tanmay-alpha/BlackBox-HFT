@@ -196,9 +196,17 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
   const replayRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
   const lifeHeading = useRef<HTMLHeadingElement | null>(null);
-  const [revealReq, setRevealReq] = useState(0);
+  /** A pending scroll to the lifecycle of `order` (the URL may not carry it yet when requested). */
+  const [revealReq, setRevealReq] = useState<{ n: number; order: number } | null>(null);
+  const revealed = useRef(0);
+  // The step-3 guide above the replay grows once the order loads; scrolling before that would
+  // leave the lifecycle heading below the screen, so the scroll waits for that order.
+  const loadedId = order.data ? ((order.data.fast ?? order.data.slow)?.order.order_id ?? view.order) : null;
+  const orderSettled = revealReq !== null && view.order === revealReq.order && (loadedId === revealReq.order || order.error !== null);
+  const requestReveal = useCallback((orderId: number) => setRevealReq((r) => ({ n: (r?.n ?? 0) + 1, order: orderId })), []);
   useEffect(() => {
-    if (revealReq === 0) return;
+    if (revealReq === null || revealReq.n === revealed.current || !orderSettled) return;
+    revealed.current = revealReq.n;
     const s = scroller.current;
     const heading = lifeHeading.current;
     const replay = replayRef.current;
@@ -212,15 +220,15 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
     const bar = barRef.current && getComputedStyle(barRef.current).position === 'sticky' ? barRef.current.offsetHeight : 0;
     const want = Math.max(top(replay) - bar - 8, top(heading) - s.clientHeight + 120);
     s.scrollTo({ top: Math.max(0, Math.min(want, top(heading) - bar - 8)) });
-  }, [revealReq, scroller]);
+  }, [revealReq, scroller, orderSettled]);
 
   const selectOrder = useCallback(
     (orderId: number, ts: number | null, how: 'jump' | 'quiet') => {
       update({ order: orderId, t: ts, step: 3 });
       announce(`Order ${orderId} selected${ts !== null ? `; the replay moved to ${fmtSec(ts, 3)}` : ''}. Its lifecycle in both scenarios is shown.`);
-      if (how === 'jump') setRevealReq((n) => n + 1);
+      if (how === 'jump') requestReveal(orderId);
     },
-    [update, announce],
+    [update, announce, requestReveal],
   );
   const selectRow = useCallback((r: WindowOrder) => selectOrder(r.orderId, r.decisionTs, 'jump'), [selectOrder]);
   const selectFromReplay = useCallback(
@@ -329,8 +337,8 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
     }
     if (s && saved && saved.search === location.search && saved.top > 0) s.scrollTo({ top: saved.top });
     // A shared link naming an order opens on that order's lifecycle, not the top of the page.
-    else if (view.order !== null) setRevealReq((n) => n + 1);
-  }, [contentReady, location.search, scroller, view.order]);
+    else if (view.order !== null) requestReveal(view.order);
+  }, [contentReady, location.search, scroller, view.order, requestReveal]);
 
   const runs = [story.fast.runId, story.slow.runId];
   const end = exp.dataset.end;

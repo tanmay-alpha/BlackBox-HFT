@@ -157,7 +157,11 @@ test('guided journey: answer from the API, first divergence, assumptions, forens
   await page.getByText('Method, assumptions and limits').click();
   await expect(page.getByRole('heading', { name: 'What the model assumes (identical in both)' })).toBeVisible();
 
-  // Forensics and back: the view and the scroll position come back.
+  // Forensics and back: the view and the scroll position come back. Disclosures are not part of
+  // the URL and reopen closed, so the layout matches only with them closed before leaving.
+  await page.getByText('Method, assumptions and limits').click();
+  await page.getByText('Every step with its exact time').click();
+  await expect(life).toBeHidden();
   const link = page.getByRole('link', { name: `Full forensics for this order (${s.fast.name}) →` });
   await link.scrollIntoViewIfNeeded();
   const top = await scrollerTop(page);
