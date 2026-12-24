@@ -422,9 +422,11 @@ pub async fn egress(State(state): State<Shared>, request: Request, next: Next) -
     let total = counter.total.fetch_add(size, Ordering::SeqCst) + size;
     if refusable && total > budget {
         counter.total.fetch_sub(size, Ordering::SeqCst);
-        return ApiError::unavailable("busy", seconds_to_utc_midnight())
-            .with_details(json!({ "reason": "busy", "budget": "egress" }))
-            .into_response();
+        // Not "retry shortly": `Retry-After` points at the next UTC day, when the budget resets.
+        let mut refusal = ApiError::unavailable("busy", seconds_to_utc_midnight())
+            .with_details(json!({ "reason": "busy", "budget": "egress" }));
+        refusal.message = "today's response budget is spent; retry after 00:00 UTC".into();
+        return refusal.into_response();
     }
     let pending = counter.pending.fetch_add(size, Ordering::SeqCst) + size;
     if pending < EGRESS_FLUSH_BYTES {
