@@ -12,7 +12,7 @@ import { DATA_CLASS_LABEL, DATA_CLASS_MEANING, NOT_CALIBRATED, type DataClass } 
 
 export function SyntheticBadges() {
   return (
-    <span className="row stc-badges">
+    <span className="row stc-badges detail-only">
       <Badge kind="neutral" title="Generated data, not recorded from an exchange">
         Synthetic
       </Badge>
@@ -41,7 +41,7 @@ export function Section({ title, id, children, labels, testId }: { title: string
         <h2 id={id} className="stc-h2">
           {title}
         </h2>
-        {labels}
+        {labels ? <span className="row stc-badges detail-only">{labels}</span> : null}
       </header>
       {children}
     </section>

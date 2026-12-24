@@ -21,6 +21,10 @@ test.describe('execution study viewer', () => {
 
     const view = page.getByTestId('study-view');
     await expect(view).toHaveAttribute('data-study-id', 'exec-validation');
+    // Plain findings first; identity, data classes and design sit behind "About this study".
+    await expect(page.getByRole('heading', { level: 2, name: 'What this study found' })).toBeVisible();
+    await expect(page.getByTestId('study-identity')).toBeHidden();
+    await page.getByText('About this study: identity, how to read the numbers, and its design').click();
     await expect(page.getByTestId('study-sha256')).toContainText('verified in this browser');
     await expect(page.getByTestId('study-identity')).toContainText('blackbox.study-result v1');
     await shot(page, 'studies-exec-validation');
@@ -199,8 +203,8 @@ test.describe('execution study viewer', () => {
     await page.goto('/studies/exec-validation');
     const tabs = page.getByRole('tablist', { name: 'Study view' });
     await expect(tabs.getByRole('tab')).toHaveText(['Overview', 'Matrix', 'Cell', 'Uncertainty']);
-    await expect(page.getByTestId('study-identity')).toBeVisible();
-    await expect(page.getByText('Not calibrated to real markets').first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'What this study found' })).toBeVisible();
+    await expect(page.getByText('Simulated results on synthetic market data — not real trading.').first()).toBeVisible();
 
     await tabs.getByRole('tab', { name: 'Matrix' }).click();
     await expect(page).toHaveURL(/tab=matrix/);

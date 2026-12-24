@@ -704,3 +704,102 @@
     min-height: var(--h-touch);
   }
 }
+
+/* ----- plain-language layer (simple view) -------------------------------------------------- */
+
+.stc-gap-3 {
+  gap: var(--sp-6);
+}
+
+.stc-lede {
+  max-width: 72ch;
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+}
+
+.stc-sub {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.stc-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-1);
+}
+
+.stc-findings-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  margin: 0;
+  padding-left: var(--sp-5);
+  color: var(--fg-1);
+  font-size: var(--text-md);
+  line-height: 24px;
+}
+
+.stc-findings-list .num {
+  color: var(--fg-0);
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.stc-findings > p {
+  margin: 0;
+}
+
+.stc-index-item {
+  position: relative;
+  gap: var(--sp-2);
+  padding: var(--sp-6);
+  border-radius: 12px;
+}
+
+.stc-index-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+}
+
+/* The whole card is the link's hit area. */
+.stc-index-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 12px;
+}
+
+.stc-index-item:hover {
+  border-color: var(--border-strong);
+}
+
+.stc-index-lede {
+  margin: 0;
+  color: var(--fg-1);
+}
+
+.stc-index-open {
+  margin-top: auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stc-about {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Simple view: comparison chips and data-class labels are expert detail (the meaning stays in "About this study"). */
+:root[data-detail='simple'] .stc-cmps,
+:root[data-detail='simple'] .stc-cmp-reference {
+  display: none;
+}

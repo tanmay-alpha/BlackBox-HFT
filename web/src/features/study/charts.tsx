@@ -94,7 +94,7 @@ export function IntervalChart({ rows, fmt, caption, labels, testId, pick, labelO
   const zeroIn = domain[0] < 0 && domain[1] > 0;
   return (
     <figure className="stc-chart" data-testid={testId}>
-      <div className="row stc-chart-labels">{labels}</div>
+      <div className="row stc-chart-labels detail-only">{labels}</div>
       <table className="stc-rows">
         <caption className="visually-hidden">{caption}</caption>
         <thead className="visually-hidden">
@@ -250,7 +250,7 @@ export function DecompositionChart({ rows, fmt, labels, pick }: { rows: Decompos
   const zero = percent(0, domain);
   return (
     <figure className="stc-chart" data-testid="study-decomposition">
-      <div className="row stc-chart-labels">{labels}</div>
+      <div className="row stc-chart-labels detail-only">{labels}</div>
       <ul className="row stc-key small" aria-label="Series">
         {PARTS.map((p) => (
           <li key={p.key}>

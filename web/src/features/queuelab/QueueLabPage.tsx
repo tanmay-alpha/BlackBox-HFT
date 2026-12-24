@@ -13,7 +13,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { usePhone } from '../../components/PaneTabs';
 import { Tabs } from '../../components/Tabs';
-import { Badge, HashText, Notice, Spinner, useAsync } from '../../components/ui';
+import { Badge, HashText, MoreInfo, Notice, Spinner, useAsync } from '../../components/ui';
 import { useAnnounce } from '../../shell/announce';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
@@ -228,26 +228,64 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   const placement = study.results.symbols.find((s) => s.symbol === symbol)!;
   const sessionSeconds = (study.results.tracking_end_ns - study.design.window_start_ns) / 1e9;
 
+  const headline = outcomeSummary(study);
   const header = (
-    <header className="col stc-head">
-      <p className="small dim">
-        <Link to={paths.studies()}>Studies</Link> / <span className="mono">{study.study_id}</span>
+    <header className="hero stc-head">
+      <p className="hero-eyebrow">
+        <Link to={paths.studies()}>Studies</Link>
       </p>
-      <h1 className="stc-title">Queue model and fill uncertainty lab</h1>
-      <p className="note">{study.title}</p>
-      <SyntheticBadges />
-      <p className="small row ql-verified" data-testid="ql-sha256">
-        <span className="mono">
-          {study.schema} v{study.schema_version}
-        </span>
-        <HashText hash={sha256} chars={16} />
-        <Badge kind="ok">SHA-256 verified in this browser</Badge>
+      <h1 className="hero-title">Queue model and fill uncertainty lab</h1>
+      <p className="hero-lede">
+        An order joins a line at its price. The usual market view (L2, total shares per price) cannot show your place in that line, so
+        simulators guess it. This lab checks {l2Models(study).length} such guesses against the true line rebuilt from every single order (L3).
       </p>
-      <p className="ql-question" data-testid="ql-question">
-        How far do the L2 queue models&apos; estimates of the shares ahead, and the fills they imply, sit from the same hypothetical 100-share
-        orders tracked through the reconstructed L3 queue, given that a reconstructed L3 position of real orders is not ground truth for a
-        hypothetical order and that every shadow fill assumes the market did not react to it?
-      </p>
+      <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+      <section className="card stc-findings ql-headline" aria-labelledby="ql-headline-h" data-testid="ql-headline">
+        <h2 id="ql-headline-h" className="stc-h2">
+          What the lab found
+        </h2>
+        <ul className="stc-findings-list">
+          <li>
+            {headline.h0Rejected === 0 ? (
+              <>
+                In none of the <span className="num">{fmtCount(headline.h0Tested)}</span> comparisons did a guess differ clearly (at a nominal 95% level)
+                from the true line in how often orders traded (the fill fraction).
+              </>
+            ) : (
+              <>
+                In <span className="num">{fmtCount(headline.h0Rejected)}</span> of <span className="num">{fmtCount(headline.h0Tested)}</span> comparisons a
+                guess differed clearly (at a nominal 95% level) from the true line in how often orders traded (the fill fraction).
+              </>
+            )}
+          </li>
+          <li>
+            The most cautious guess (RiskAdverse, which never moves you up when orders ahead cancel) traded measurably less often than the true line in{' '}
+            <span className="num">{fmtCount(headline.haSupported)}</span> of <span className="num">{fmtCount(headline.testable)}</span> settings that could be
+            tested.
+          </li>
+        </ul>
+        <p className="muted small">
+          Change the delay and time window below to explore. A small synthetic sample: these numbers show how the method works, not how real markets behave.
+        </p>
+      </section>
+      <MoreInfo summary="About this lab: the exact question and the verified file">
+        <div className="col stc-gap-1">
+          <SyntheticBadges />
+          <p className="ql-question" data-testid="ql-question">
+            How far do the L2 queue models&apos; estimates of the shares ahead, and the fills they imply, sit from the same hypothetical 100-share
+            orders tracked through the reconstructed L3 queue, given that a reconstructed L3 position of real orders is not ground truth for a
+            hypothetical order and that every shadow fill assumes the market did not react to it?
+          </p>
+          <p className="muted small">{study.title}</p>
+          <p className="small row ql-verified" data-testid="ql-sha256">
+            <span className="mono">
+              {study.schema} v{study.schema_version}
+            </span>
+            <HashText hash={sha256} chars={16} />
+            <Badge kind="ok">SHA-256 verified in this browser</Badge>
+          </p>
+        </div>
+      </MoreInfo>
     </header>
   );
 
@@ -268,15 +306,15 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
             <span className="mono ql-fixed">{symbol}</span>
           </div>
         )}
-        <Select id="ql-model" label="L2 model in focus" value={model} options={l2Models(study).map((m) => ({ value: m.id, label: modelLabel(m) }))} onChange={(v) => update({ model: v })} />
+        <Select id="ql-model" label="Queue guess (L2 model) in focus" value={model} options={l2Models(study).map((m) => ({ value: m.id, label: modelLabel(m) }))} onChange={(v) => update({ model: v })} />
         <div className="ql-control" data-testid="ql-side">
           <span className="small">Side</span>
           <span className="ql-fixed" title="Contract v1 pools the shadows of both sides (even k buys, odd k sells); it holds no per-side value.">
             buys and sells pooled
           </span>
         </div>
-        <Select id="ql-latency" label="Latency L (assumed)" value={latency} options={study.design.latencies_ns.map((v) => ({ value: v, label: fmtSpan(v) }))} onChange={(v) => update({ latency: v })} />
-        <Select id="ql-tau" label={'Horizon \u03c4'} value={tau} options={study.design.horizons_ns.map((v) => ({ value: v, label: fmtSpan(v) }))} onChange={(v) => update({ tau: v })} />
+        <Select id="ql-latency" label="Delay (latency L)" value={latency} options={study.design.latencies_ns.map((v) => ({ value: v, label: fmtSpan(v) }))} onChange={(v) => update({ latency: v })} />
+        <Select id="ql-tau" label={'Time window (\u03c4)'} value={tau} options={study.design.horizons_ns.map((v) => ({ value: v, label: fmtSpan(v) }))} onChange={(v) => update({ tau: v })} />
         <Select
           id="ql-checkpoint"
           label="Checkpoint"
@@ -294,7 +332,7 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   );
 
   const identity = (
-    <Section title="Artefact identity" id="ql-identity-h" key="identity">
+    <Section title="File identity" id="ql-identity-h" key="identity">
       <dl className="kv" data-testid="ql-identity">
         <dt>Contract</dt>
         <dd>
@@ -419,12 +457,16 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   const grid = gridRows(study, symbol, model);
 
   const fills = (
-    <Section title={'Fill fraction within \u03c4: L2 models against the L3 reference'} id="ql-fills-h" key="fills" testId="ql-fills" labels={<Evs classes={['counterfactual', 'reconstructed', 'derived']} />}>
-      <p className="note">
-        {symbol}, L {fmtSpan(latency)}, {'\u03c4'} {fmtSpan(tau)}: {fmtCount(ref.eligible)} eligible of {fmtCount(ref.placed)} placed shadows (a shadow is eligible when
-        arrival + {'\u03c4'} is at or before the end of tracking). A fill is the first counterfactual execution of any part of the shadow. Select a model
-        to put it in focus.
+    <Section title="How often orders traded: each guess against the true line" id="ql-fills-h" key="fills" testId="ql-fills" labels={<Evs classes={['counterfactual', 'reconstructed', 'derived']} />}>
+      <p className="stc-sub">
+        Share of test orders that traded within {fmtSpan(tau)}, for the true line (L3) and each guess. Select a guess to put it in focus.
       </p>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          {symbol}, L {fmtSpan(latency)}, {'\u03c4'} {fmtSpan(tau)}: {fmtCount(ref.eligible)} eligible of {fmtCount(ref.placed)} placed shadows (a shadow is eligible when
+          arrival + {'\u03c4'} is at or before the end of tracking). A fill is the first counterfactual execution of any part of the shadow.
+        </p>
+      </MoreInfo>
       <div className="grid-2">
         <MarkChart
           testId="ql-fill-chart"
@@ -572,13 +614,15 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   const series = checkpointSeries(study, symbol, latency, model);
 
   const queueError = (
-    <Section title={'Queue-ahead error: |front \u2212 ahead_L3| per model'} id="ql-queue-h" key="queue" testId="ql-queue-error" labels={<Evs classes={['estimated', 'reconstructed', 'derived']} />}>
-      <p className="note">
-        This is where the models differ. <span className="mono">front</span> is the model&apos;s estimate of the shares ahead of the shadow;{' '}
-        <span className="mono">ahead_L3</span> the shares ahead in the reconstructed queue. Means over shadows still unfilled under both paths at the
-        checkpoint, so the compared population shrinks with time. {symbol}, L {fmtSpan(latency)}, checkpoint {fmtSpan(checkpoint)} after arrival; mean
-        L3 shares ahead over RiskAdverse&apos;s pairs, for scale: <Est value={l3Ahead} fmt={fmtShares} />.
-      </p>
+    <Section title="How wrong each guess is about the shares ahead of you" id="ql-queue-h" key="queue" testId="ql-queue-error" labels={<Evs classes={['estimated', 'reconstructed', 'derived']} />}>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          This is where the models differ. <span className="mono">front</span> is the model&apos;s estimate of the shares ahead of the shadow;{' '}
+          <span className="mono">ahead_L3</span> the shares ahead in the reconstructed queue. Means over shadows still unfilled under both paths at the
+          checkpoint, so the compared population shrinks with time. {symbol}, L {fmtSpan(latency)}, checkpoint {fmtSpan(checkpoint)} after arrival; mean
+          L3 shares ahead over RiskAdverse&apos;s pairs, for scale: <Est value={l3Ahead} fmt={fmtShares} />.
+        </p>
+      </MoreInfo>
       <MarkChart
         testId="ql-checkpoint-chart"
         rows={errorRows}
@@ -631,12 +675,14 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
 
   // ----- (d) cancelled volume ahead ------------------------------------------------------------
   const cancelled = (
-    <Section title="Cancelled volume ahead of the shadow" id="ql-cancel-h" key="cancelled" testId="ql-cancelled" labels={<Evs classes={['reconstructed', 'derived']} />}>
-      <p className="note">
-        Shares cancelled, deleted or replaced away at the shadow&apos;s price until the L3 fill, {'\u03c4'} or the end of tracking: the share that was
-        ahead of the shadow (ahead / (ahead + behind), pooled over shadows). Only cancellations ahead move the L3 queue; the probability models
-        must guess this split from aggregated depth. {study.interval_methods.cancelled_volume}.
-      </p>
+    <Section title="Cancelled shares ahead of the test order" id="ql-cancel-h" key="cancelled" testId="ql-cancelled" labels={<Evs classes={['reconstructed', 'derived']} />}>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          Shares cancelled, deleted or replaced away at the shadow&apos;s price until the L3 fill, {'\u03c4'} or the end of tracking: the share that was
+          ahead of the shadow (ahead / (ahead + behind), pooled over shadows). Only cancellations ahead move the L3 queue; the probability models
+          must guess this split from aggregated depth. {study.interval_methods.cancelled_volume}.
+        </p>
+      </MoreInfo>
       <div className="table-scroll">
         <table className="table stc-stack">
           <caption>{symbol}: share of cancelled volume ahead (ahead / total shares)</caption>
@@ -696,11 +742,13 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   });
 
   const km = (
-    <Section title="Kaplan-Meier median time to fill" id="ql-km-h" key="km" testId="ql-km" labels={<Evs classes={['counterfactual', 'derived']} />}>
-      <p className="note">
-        {symbol}, L {fmtSpan(latency)}, {'\u03c4'} {fmtSpan(tau)}. {study.interval_methods.km}. A median reported here is the first time the estimated
-        share of unfilled shadows reaches one half.
-      </p>
+    <Section title="Typical time until an order trades (Kaplan-Meier median)" id="ql-km-h" key="km" testId="ql-km" labels={<Evs classes={['counterfactual', 'derived']} />}>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          {symbol}, L {fmtSpan(latency)}, {'\u03c4'} {fmtSpan(tau)}. {study.interval_methods.km}. A median reported here is the first time the estimated
+          share of unfilled shadows reaches one half.
+        </p>
+      </MoreInfo>
       <MarkChart
         testId="ql-km-chart"
         rows={kmRows}
@@ -713,11 +761,13 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
 
   // ----- (f) one shadow order ---------------------------------------------------------------------
   const explain = (
-    <Section title="One shadow order, step by step" id="ql-explain-h" key="explain" testId="ql-explain" labels={<Evs classes={['reconstructed', 'decision']} />}>
-      <p className="note">
-        Contract <span className="mono">{study.schema}</span> v{study.schema_version} stores aggregates only (cells, checkpoints, cancelled volume and
-        hypothesis flags); it holds no per-shadow trace, so this page cannot step through one shadow order and does not invent one.
-      </p>
+    <Section title="One test (shadow) order, step by step" id="ql-explain-h" key="explain" testId="ql-explain" labels={<Evs classes={['reconstructed', 'decision']} />}>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          Contract <span className="mono">{study.schema}</span> v{study.schema_version} stores aggregates only (cells, checkpoints, cancelled volume and
+          hypothesis flags); it holds no per-shadow trace, so this page cannot step through one shadow order and does not invent one.
+        </p>
+      </MoreInfo>
       <p>
         <Link to={paths.marketDataset(WORKBENCH_DATASET, { tab: 'book', example: CANCEL_AHEAD_EXAMPLE })} data-testid="ql-workbench-link">
           A cancel ahead in the reconstructed L3 queue (Market Data Workbench)
@@ -738,7 +788,7 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
   const symbols = study.results.symbols.map((s) => s.symbol);
 
   const hypotheses = (
-    <Section title="Pre-registered hypotheses" id="ql-hyp-h" key="hypotheses" testId="ql-hypotheses" labels={<Evs classes={['derived']} />}>
+    <Section title="The hypotheses we set out to test" id="ql-hyp-h" key="hypotheses" testId="ql-hypotheses" labels={<Evs classes={['derived']} />}>
       <p className="note">Decisions below are nominal and exploratory, not multiplicity-adjusted or calibrated for overlapping, serially dependent shadows.</p>
       <dl className="kv" data-testid="ql-definitions">
         <dt>H-A</dt>
@@ -756,6 +806,7 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
       <p className="ql-outcome" data-testid="ql-outcome">
         <strong>Synthetic outcome.</strong> {outcomeSentence(summary)}
       </p>
+      <MoreInfo summary="Per-setting decisions and the real-data results quoted from the paper">
       <div className="table-scroll">
         <table className="table stc-stack" data-testid="ql-hyp-table">
           <caption>Nominal/exploratory decisions per symbol, L and {'\u03c4'}, from the artefact&apos;s hypothesis flags</caption>
@@ -888,6 +939,7 @@ function Lab({ study, sha256 }: { study: QueueShadowResult; sha256: string }) {
           </p>
         </blockquote>
       </aside>
+      </MoreInfo>
     </Section>
   );
 

@@ -13,7 +13,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, DEMO_WORKSPACE, describeError, isAbort, retryBusy } from '../../api/client';
 import { usePhone } from '../../components/PaneTabs';
 import { Tabs } from '../../components/Tabs';
-import { Badge, Empty, HashText, Notice, Spinner, useAsync } from '../../components/ui';
+import { fmtPct, fmtPnl } from '../../components/fmt';
+import { Badge, Empty, HashText, MoreInfo, Notice, Spinner, useAsync } from '../../components/ui';
+import { feeEffect, latencyEffect, sensitivityRanking } from '../research/investigations';
 import { useAnnounce } from '../../shell/announce';
 import { Workspace } from '../../shell/Workspace';
 import { CellPanel, selectionTitle } from './CellPanel';
@@ -116,28 +118,95 @@ export default function StudiesPage() {
   return <StudyPage id={entry.id} />;
 }
 
+/** One plain sentence per published study for the index; the full summary stays below it. */
+const INDEX_LEDE: Record<string, string> = {
+  'exec-validation': 'How much a simulated market maker’s results depend on assumptions about queue position, delays, fees and market conditions.',
+  'queue-shadow': 'How well simple queue-position guesses predict whether an order would have traded, checked against the full order-by-order queue.',
+};
+
 function StudyIndex() {
   return (
     <Workspace context="Studies" scroll ownHeading>
-      <div className="pad-3 col stc-page">
-        <h1 className="stc-title">Execution studies</h1>
-        <p className="note">
-          Read-only results of local research studies, published as synthetic artefacts with a content hash. Each study is a
-          deterministic simulation design on generated data, not an observation of a real market.
-        </p>
-        <ul className="col stc-index" data-testid="study-index">
+      <div className="page col stc-page">
+        <header className="hero">
+          <p className="hero-eyebrow">Studies</p>
+          <h1 className="hero-title">Execution studies</h1>
+          <p className="hero-lede">
+            Ready-made experiments that run the same strategy many times while changing one assumption at a time, so you can see which ones matter.
+          </p>
+          <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+        </header>
+        <ul className="card-grid stc-index" data-testid="study-index">
           {PUBLISHED_STUDIES.map((s) => (
-            <li key={s.id} className="stc-index-item">
-              <Link to={`/studies/${s.id}`} className="stc-index-link">
-                {s.title}
-              </Link>
-              <p className="note">{s.summary}</p>
+            <li key={s.id} className="card stc-index-item">
+              <h2 className="stc-index-title">
+                <Link to={`/studies/${s.id}`} className="stc-index-link">
+                  {s.title}
+                </Link>
+              </h2>
+              <p className="stc-index-lede">{INDEX_LEDE[s.id] ?? s.summary}</p>
+              <p className="muted small detail-only">{s.summary}</p>
               <SyntheticBadges />
+              <span className="stc-index-open" aria-hidden="true">
+                Open the study →
+              </span>
             </li>
           ))}
         </ul>
       </div>
     </Workspace>
+  );
+}
+
+/** The study's headline findings in plain words, from the same derivations as Research findings. */
+function KeyFindings({ study }: { study: StudyResult }) {
+  const lines: ReactNode[] = [];
+  const tryLine = (f: () => ReactNode) => {
+    try {
+      lines.push(f());
+    } catch {
+      // A study without the fields a finding reads simply has no such headline; its charts below still show everything.
+    }
+  };
+  tryLine(() => {
+    const r = sensitivityRanking(study, 'net_pnl');
+    return (
+      <li key="rank">
+        <strong>{r.ranked[0].label}</strong> changes profit after fees (net P&amp;L) the most: by <span className="num">{fmtPnl(r.ranked[0].delta)}</span>{' '}
+        against <span className="num">{fmtPnl(r.baseline.value)}</span> for the baseline.
+      </li>
+    );
+  });
+  tryLine(() => {
+    const l = latencyEffect(study);
+    if (!l.slowEntry) return null;
+    return (
+      <li key="latency">
+        A 10 ms order delay (latency) instead of 1 ms changes the share of orders that trade (fill rate) from{' '}
+        <span className="num">{fmtPct(l.reference.fillRate.value)}</span> to <span className="num">{fmtPct(l.slowEntry.fillRate.value)}</span>.
+      </li>
+    );
+  });
+  tryLine(() => {
+    const f = feeEffect(study);
+    return (
+      <li key="fees">
+        Fees cost more than the trading itself made or lost in <span className="num">{f.feesExceedGross}</span> of{' '}
+        <span className="num">{f.regimes.length}</span> market conditions.
+      </li>
+    );
+  });
+  if (lines.every((l) => l === null)) return null;
+  return (
+    <section className="card stc-findings" aria-labelledby="stc-findings-title">
+      <h2 id="stc-findings-title" className="stc-h2">
+        What this study found
+      </h2>
+      <ul className="stc-findings-list">{lines}</ul>
+      <p className="muted small">
+        Select any bar, row or matrix cell below to see the exact runs behind it. More in <Link to="/research">Research findings</Link>.
+      </p>
+    </section>
   );
 }
 
@@ -304,19 +373,23 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
     </>
   );
 
+  const entry = PUBLISHED_STUDIES.find((s) => s.id === study.study_id);
   const header = (
-    <header className="col stc-head">
-      <p className="small dim">
-        <Link to="/studies">Studies</Link> / <span className="mono">{study.study_id}</span>
+    <header className="hero stc-head">
+      <p className="hero-eyebrow">
+        <Link to="/studies">Studies</Link>
       </p>
-      <h1 className="stc-title">{study.title}</h1>
-      {synthetic}
-      <Notice tag="Synthetic" tone="modeled">
-        {NOT_CALIBRATED}
-      </Notice>
+      <h1 className="hero-title">{study.title}</h1>
+      <p className="hero-lede">{INDEX_LEDE[study.study_id] ?? entry?.summary ?? null}</p>
+      <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+      <div className="detail-only col stc-gap-1">
+        {synthetic}
+        <Notice tag="Synthetic" tone="modeled">
+          {NOT_CALIBRATED}
+        </Notice>
+      </div>
     </header>
   );
-
   const identity = (
     <Section title="Study identity" id="stc-identity" key="identity">
       <dl className="kv" data-testid="study-identity">
@@ -395,6 +468,16 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
     </Section>
   );
 
+  const about = (
+    <MoreInfo summary="About this study: identity, how to read the numbers, and its design" className="stc-about" key="about">
+      <div className="col stc-gap-3">
+        {identity}
+        {howToRead}
+        <StudyDesign study={study} />
+      </div>
+    </MoreInfo>
+  );
+
   const picker = (
     <div className="row stc-metric-pick" key="picker">
       <label className="row" htmlFor="stc-metric">
@@ -411,12 +494,17 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
   );
 
   const matrix = (
-    <Section title="Sensitivity matrix: queue model x latency, per regime" id="stc-matrix" labels={sensitivity} key="matrix">
-      <p className="note">
-        {def.label}. Rows: queue-position model; columns: order-latency shape (both at matched 1 ms medians). Each regime is its own stratum:
-        regimes replay different synthetic events, so compare within a table, not across tables. The delta is against the table&apos;s{' '}
-        {queueLabel(study.baseline.queue_model)} x {latencyLabel(study.baseline.latency)} cell. Select a cell for its detail.
+    <Section title="Every combination: queue guess × delay, per market condition" id="stc-matrix" labels={sensitivity} key="matrix">
+      <p className="stc-sub">
+        {def.label} for each pairing of queue-position model (rows) and delay shape (columns). Select a cell to see its runs.
       </p>
+      <MoreInfo summary="How to read the matrix">
+        <p className="note">
+          Rows: queue-position model; columns: order-latency shape (both at matched 1 ms medians). Each regime is its own stratum: regimes replay
+          different synthetic events, so compare within a table, not across tables. The delta is against the table&apos;s{' '}
+          {queueLabel(study.baseline.queue_model)} x {latencyLabel(study.baseline.latency)} cell.
+        </p>
+      </MoreInfo>
       {/* Wide screens: the opened detail sits after the whole page in tab order; this skips to it. */}
       {!phone && sel ? (
         <button type="button" className="btn-link stc-goto-detail" onClick={() => document.getElementById('stc-cell-title')?.focus()}>
@@ -430,7 +518,7 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
   );
 
   const charts = [
-    <Section title="Queue-model comparison" id="stc-queue" key="queue">
+    <Section title="How the queue-position guess changes the result" id="stc-queue" key="queue">
       <IntervalChart
         testId="study-queue-chart"
         rows={queueComparison(study, metric)}
@@ -440,12 +528,14 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
         pick={pick}
         labelOf={groupLabelOf}
       />
-      <p className="note">
-        {regimeLabel(study.baseline.regime)}, constant 1 ms latency, no feed offset. L2 data cannot reveal the true queue position; the spread
-        across models is the sensitivity of the simulated outcome to that assumption.
-      </p>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          {regimeLabel(study.baseline.regime)}, constant 1 ms latency, no feed offset. L2 data cannot reveal the true queue position; the spread
+          across models is the sensitivity of the simulated outcome to that assumption.
+        </p>
+      </MoreInfo>
     </Section>,
-    <Section title="Latency comparison" id="stc-latency" key="latency">
+    <Section title="How delay (latency) changes the result" id="stc-latency" key="latency">
       <IntervalChart
         testId="study-latency-chart"
         rows={latencyComparison(study, metric)}
@@ -461,15 +551,17 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
         pick={pick}
         labelOf={groupLabelOf}
       />
-      <p className="note">
-        Shapes are matched on their marginal 1 ms median; asymmetric, cancel-delay and feed-offset rows change one leg on purpose. Whiskers
-        appear only for stochastic latency models and show seed variation over {study.design.latency_seeds.length} seeds.
-      </p>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          Shapes are matched on their marginal 1 ms median; asymmetric, cancel-delay and feed-offset rows change one leg on purpose. Whiskers
+          appear only for stochastic latency models and show seed variation over {study.design.latency_seeds.length} seeds.
+        </p>
+      </MoreInfo>
     </Section>,
     <InventorySection study={study} pick={pick} key="inventory" />,
     <CancelDelaySection study={study} pick={pick} key="cancel" />,
     <FeedDelaySection study={study} pick={pick} key="feed" />,
-    <Section title="Fill rate across every group" id="stc-fill" key="fill">
+    <Section title="Share of orders that traded, every setting" id="stc-fill" key="fill">
       <IntervalChart
         testId="study-fill-chart"
         rows={allGroups(study, 'fill_rate')}
@@ -481,11 +573,11 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
       />
       <p className="note">Filled orders over submitted orders, as simulated. Not an empirical fill probability.</p>
     </Section>,
-    <Section title="Fee and P&L decomposition" id="stc-pnl" labels={sensitivity} key="pnl">
+    <Section title="Profit before and after fees" id="stc-pnl" labels={sensitivity} key="pnl">
       <DecompositionChart rows={decomposition(study)} fmt={(v) => v.toFixed(4)} labels={null} pick={pick} />
       <p className="note">Session totals in quote currency for one simulated session per run; not a return rate and not annualised.</p>
     </Section>,
-    <Section title="Regime comparison" id="stc-regime" key="regime">
+    <Section title="Results in each market condition" id="stc-regime" key="regime">
       <IntervalChart
         testId="study-regime-chart"
         rows={regimeComparison(study, metric)}
@@ -500,17 +592,19 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
         pick={pick}
         labelOf={groupLabelOf}
       />
-      <p className="note">
-        Cross-regime order alignment: {study.design.cross_regime_alignment}. Regimes are synthetic interventions, not reconstructions of
-        historical events; deltas mix the regime with knock-on strategy effects.
-      </p>
+      <MoreInfo summary="About this chart">
+        <p className="note">
+          Cross-regime order alignment: {study.design.cross_regime_alignment}. Regimes are synthetic interventions, not reconstructions of
+          historical events; deltas mix the regime with knock-on strategy effects.
+        </p>
+      </MoreInfo>
     </Section>,
   ];
 
   const uncertainty = <UncertaintySection study={study} metric={metric} pick={pick} key="uncertainty" />;
 
   const evidence = [
-    <Section title="Evidence: stored public demo runs" id="stc-evidence" key="evidence">
+    <Section title="Stored example runs you can open" id="stc-evidence" key="evidence">
       <EvidencePanel study={study} live={live.data} loading={live.loading} linkOf={linkOf} linkById={linkById} pick={pick} />
     </Section>,
     <Section title={`Every study run (${study.cells.length})`} id="stc-cells" key="cells">
@@ -533,7 +627,7 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
 
   if (phone) {
     const content: Record<Stage, ReactNode> = {
-      overview: [identity, howToRead, <StudyDesign study={study} key="design" />, ...evidence],
+      overview: [<KeyFindings study={study} key="findings" />, about, ...evidence],
       matrix: [picker, matrix, ...charts],
       cell: panel ?? (
         <div className="col stc-gap-1">
@@ -571,14 +665,13 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
       <div className={open ? 'stc-shell stc-shell-open' : 'stc-shell'} data-testid="study-view" data-study-id={study.study_id}>
         <div className="pad-3 col stc-page">
           {header}
-          {identity}
-          {howToRead}
-          <StudyDesign study={study} />
+          <KeyFindings study={study} />
           {picker}
-          {matrix}
           {charts}
+          {matrix}
           {uncertainty}
           {evidence}
+          {about}
         </div>
         {open ? (
           <aside className="stc-aside" aria-label="Selected cell" ref={asideRef}>
