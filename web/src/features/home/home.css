@@ -1,103 +1,8 @@
 /*
  * Landing page (`/`). Layout, hero, cards and actions use the shared classes from base.css
- * (.page, .hero*, .card*, .cta*, .note-sim). The `:where(.home) .x` rules below are this page's
- * look for those classes (one class of specificity, so they beat element rules); everything else
- * is `home-*`.
+ * (.page, .hero*, .card*, .cta*, .note-sim); everything here is `home-*`, scoped under
+ * `.home` where it must outrank a base.css rule (`.page > section`, `.page` padding).
  */
-
-/* ----- shared classes on this page ---------------------------------------------------- */
-
-:where(.home) .page {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1200px;
-  margin-inline: auto;
-  padding-inline: clamp(16px, 4vw, 40px);
-}
-:where(.home) .page-narrow {
-  max-width: 880px;
-  margin-inline: auto;
-}
-:where(.home) .card {
-  background: var(--bg-1);
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.12);
-}
-:where(.home) .card-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 16px;
-}
-:where(.home) .card-link {
-  color: inherit;
-  text-decoration: none;
-  transition: transform var(--dur-fast) ease, border-color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
-}
-:where(.home) .card-link:hover {
-  transform: translateY(-2px);
-  border-color: var(--border-strong);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25), 0 16px 32px rgba(0, 0, 0, 0.2);
-}
-:where(.home) .cta,
-:where(.home) .cta-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: var(--h-touch);
-  padding: 0 20px;
-  border-radius: 10px;
-  font: 600 var(--text-md) / 1 var(--font-sans);
-  text-decoration: none;
-  cursor: pointer;
-}
-:where(.home) .cta:hover,
-:where(.home) .cta-secondary:hover {
-  text-decoration: none;
-}
-:where(.home) .cta {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: 1px solid var(--accent);
-}
-:where(.home) .cta:hover {
-  background: var(--accent-hover);
-}
-:where(.home) .cta-secondary {
-  background: transparent;
-  color: var(--fg-0);
-  border: 1px solid var(--border-strong);
-}
-:where(.home) .cta-secondary:hover {
-  background: var(--bg-2);
-}
-:where(.home) .hero-eyebrow {
-  margin: 0 0 12px;
-  color: var(--accent);
-  font: 600 var(--text-sm) / var(--lh-sm) var(--font-sans);
-}
-:where(.home) .hero-title {
-  margin: 0 0 16px;
-  color: var(--fg-0);
-  font: 700 clamp(32px, 4.2vw, 48px) / 1.1 var(--font-sans);
-  letter-spacing: -0.02em;
-  text-wrap: balance;
-}
-:where(.home) .hero-lede {
-  margin: 0 0 32px;
-  max-width: 60ch;
-  color: var(--fg-1);
-  font: 400 var(--text-lg) / 1.6 var(--font-sans);
-}
-:where(.home) .note-sim {
-  margin: 0;
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-}
-:where(.home) .muted {
-  color: var(--fg-2);
-}
 
 /* ----- page ------------------------------------------------------------------------------- */
 
@@ -163,7 +68,8 @@
   pointer-events: none;
 }
 
-.home-hero-inner {
+.home .home-hero-inner {
+  padding-block: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: center;
@@ -178,7 +84,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
 }
 
 /* ----- decorative order book -------------------------------------------------------------- */
@@ -274,15 +179,21 @@
 
 /* ----- sections --------------------------------------------------------------------------- */
 
-.home-body {
+.home .home-body {
   display: flex;
   flex-direction: column;
   gap: clamp(56px, 8vw, 96px);
   padding-block: clamp(40px, 6vw, 72px) 48px;
 }
 
+.home .home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 .home-section-head {
-  margin-bottom: 24px;
+  margin: 0;
 }
 
 .home-kicker {
@@ -543,11 +454,14 @@
 
 /* ----- FAQ -------------------------------------------------------------------------------- */
 
-.home-faq {
+.home .home-faq {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 0 48px;
+  grid-template-columns: minmax(0, 1fr) min(100%, 720px);
+  gap: 24px 48px;
   align-items: start;
+}
+.home-faq-list {
+  width: min(100%, 720px);
 }
 .home-faq details {
   border-bottom: 1px solid var(--border-subtle);
@@ -618,10 +532,10 @@
 /* ----- responsive ------------------------------------------------------------------------- */
 
 @media (max-width: 960px) {
-  .home-faq {
+  .home .home-faq {
     grid-template-columns: minmax(0, 1fr);
   }
-  .home-hero-inner {
+  .home .home-hero-inner {
     grid-template-columns: minmax(0, 1fr);
   }
   .home-art {
