@@ -371,10 +371,6 @@
   color: var(--fg-2);
 }
 
-.lab-card-role::before {
-  content: '\00b7';
-  margin-right: var(--sp-2);
-}
 
 .lab-card-q {
   color: var(--fg-1);
