@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { API_URL as API, IS_PRODUCTION, WEB_URL as ORIGIN } from './env';
 
-const QUESTION = 'What changes when a market-making strategy receives and executes orders more slowly?';
+const QUESTION = /^What happens when a trading strategy reacts .*slower\?$/;
 const DEMO_ID = 'cost_of_latency';
 const BOOK_RUN = '253bbc23b342f373';
 const OTHER_RUN = 'd6a57aed972e18d0';
@@ -109,23 +109,34 @@ test('latency question: stored numbers, first divergence, forensics and back', a
   expect(first, 'the stored comparison has a first divergence').toBeTruthy();
 
   await openExplore(page);
-  const results = page.locator('.ex-results-wide');
+  // The one-sentence answer and the two scenario cards carry the stored numbers.
+  const answer = page.locator('.ex-answer');
   for (const k of ['fast', 'slow'] as const) {
-    const row = results.locator('tbody tr', { hasText: s[k].name }).first();
+    await expect(answer).toContainText(`the ${s[k].name} version`);
+    await expect(answer).toContainText(num(metricOf(s, 'net_pnl', k), 2));
+    const row = page.locator(`.ex-card[data-scenario='${k}']`);
+    await expect(row).toContainText(s[k].name);
     await expect(row).toContainText(num(metricOf(s, 'fill_count', k), 0));
     await expect(row).toContainText(num(metricOf(s, 'fees', k), 2));
     await expect(row).toContainText(num(metricOf(s, 'net_pnl', k), 2));
   }
   await shot(page, 'explore');
 
-  await page.getByRole('button', { name: /^First divergence/ }).click();
+  // Step 3 of the guided flow: the first difference, with both scenarios' lifecycles.
+  await page.getByRole('button', { name: /^First difference/ }).click();
   await expect(page).toHaveURL(new RegExp(`[?&]order=${first!.order_id}(&|$)`));
+  await expect(page).toHaveURL(/[?&]step=3(&|$)/);
   const heading = page.getByRole('heading', { name: `Order ${first!.order_id} in both scenarios` });
   await expect(heading).toBeFocused();
+  const steps = page.getByText('Every step with its exact time');
+  await steps.click();
   const life = page.locator('.ex-life-table');
   await expect(life.locator('thead')).toContainText(s.fast.name);
   await expect(life.locator('thead')).toContainText(s.slow.name);
   await shot(page, 'first-divergence');
+  // Disclosures are not part of the URL and reopen closed; close it so the view matches after Back.
+  await steps.click();
+  await expect(life).toBeHidden();
 
   const link = page.getByRole('link', { name: `Full forensics for this order (${s.fast.name}) →` });
   await link.scrollIntoViewIfNeeded();
@@ -137,7 +148,7 @@ test('latency question: stored numbers, first divergence, forensics and back', a
   await page.goBack();
   await expect(page).toHaveURL(viewUrl);
   await expect(heading).toBeVisible();
-  await expect(life).toBeVisible();
+  await expect(page.locator('.ex-flow')).toBeVisible();
 });
 
 test('home loads and links to the latency experiment', async ({ page }) => {
@@ -146,8 +157,8 @@ test('home loads and links to the latency experiment', async ({ page }) => {
   });
   await expect(page.locator('.error-box')).toHaveCount(0);
   await shot(page, 'home');
-  await page.locator('main :is(a[href="/experiment"], a[href^="/experiment?"])').first().click();
-  await expect(page).toHaveURL(/\/experiment(\?|$)/);
+  await page.getByRole('link', { name: 'Explore the latency experiment' }).click();
+  await expect(page).toHaveURL(/\/experiment$/);
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
 });
 
@@ -160,7 +171,7 @@ test('book replay window loads without an error box', async ({ page }) => {
 });
 
 for (const [name, url, ready] of [
-  ['experiments', '/experiments', (p: Page) => expect(p.getByTestId('access-badge')).toContainText('DEMO')],
+  ['experiments', '/experiments', (p: Page) => expect(p.getByTestId('access-badge')).toContainText('Demo mode')],
   [
     'compare-set',
     `/compare/set?runs=${BOOK_RUN},${OTHER_RUN}&demo=${DEMO_ID}`,
@@ -182,8 +193,15 @@ for (const [width, height] of [
   test(`no horizontal overflow at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openExplore(page, `/experiment @${width}`);
-    const sw = await page.evaluate(() => document.documentElement.scrollWidth);
-    expect(sw).toBe(width);
+    // Neither the document nor the experiment's own scroller overflows sideways.
+    const overflow = await page.evaluate(() => {
+      const ex = document.querySelector('.ex');
+      return {
+        doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        page: ex ? ex.scrollWidth - ex.clientWidth : 0,
+      };
+    });
+    expect(overflow).toEqual({ doc: 0, page: 0 });
     await shot(page, `explore-${width}`);
   });
 }
