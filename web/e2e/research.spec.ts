@@ -47,7 +47,7 @@ test.describe('keyed research journey', () => {
 
     await page.goto('/');
     await signIn(page);
-    await expect(page.getByTestId('sb-mode')).toContainText('RESEARCH');
+    await expect(page.getByTestId('access-badge')).toHaveClass(/chip-research/);
     expect(await page.evaluate(() => sessionStorage.getItem('bb.apiKey'))).toBe(researchKey());
     expect(await page.evaluate(() => Object.values({ ...localStorage }).some((v) => v.includes('bbk_')))).toBe(false);
 
@@ -122,7 +122,7 @@ test.describe('keyed research journey', () => {
     // The run, then one order's forensics.
     await page.getByTestId('job-detail').locator('.job-run-links a').first().click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}`));
-    await expect(page.getByText(runId.slice(0, 12)).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Every order" })).toBeVisible();
     await page.locator(`a[href^="/forensics/${runId}/orders/"]`).first().click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}/orders/\\d+`));
     await expect(page.getByText('simulated outcome').first()).toBeVisible();
@@ -162,8 +162,8 @@ test.describe('keyed research journey', () => {
     // Reload: the key survives in this tab (sessionStorage) and research data stays readable.
     await page.goto(`/forensics/${runId}`);
     await page.reload();
-    await expect(page.getByTestId('access-badge')).toContainText('RESEARCH');
-    await expect(page.getByText(runId.slice(0, 12)).first()).toBeVisible();
+    await expect(page.getByTestId('access-badge')).toHaveClass(/chip-research/);
+    await expect(page.getByRole("heading", { name: "Every order" })).toBeVisible();
 
     // Report snapshot of the new run.
     await page.goto(`/reports/${runId}`);
@@ -175,13 +175,13 @@ test.describe('keyed research journey', () => {
 
     // Sign out on the private run: the key is cleared and the run is no longer shown.
     await page.goto(`/forensics/${runId}`);
-    await expect(page.getByRole('heading', { name: /Order blotter/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every order' })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out' }).click();
-    await expect(page.getByTestId('access-badge')).toContainText('DEMO');
+    await expect(page.getByTestId('access-badge')).toContainText('Demo mode');
     expect(await page.evaluate(() => sessionStorage.getItem('bb.apiKey'))).toBeNull();
     await expect(page.getByText(`Run ${runId} was not found`)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Enter API key' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Order blotter/i })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Every order' })).toHaveCount(0);
   });
 });
 

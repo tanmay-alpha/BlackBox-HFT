@@ -4,10 +4,20 @@
 // taken over, and single-key shortcuts can be turned off and never fire while typing.
 
 import { Component, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import type { ErrorInfo, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react';
+import type { ErrorInfo, ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Group, Panel, Separator } from 'react-resizable-panels';
-import { ChevronDown, CircleHelp, Menu, PanelRightClose, PanelRightOpen, Search } from 'lucide-react';
+import {
+  ChevronRight,
+  CircleHelp,
+  Ellipsis,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
+  Search,
+} from 'lucide-react';
 
 import { BasisLegend, ErrorBox } from '../components/ui';
 import { GLOSSARY } from '../components/glossary';
@@ -22,7 +32,7 @@ import { InspectorProvider, useInspectorContent } from './inspector';
 import { paths } from './paths';
 import { SettingsProvider, useSettings } from './settings';
 import { StatusBar } from './StatusBar';
-import { SECTIONS, WORKSPACES, workspaceFor } from './workspaces';
+import { MORE_WORKSPACES, PRIMARY_WORKSPACES, WORKSPACES, workspaceFor, type WorkspaceDef } from './workspaces';
 import { WorkspaceLoading } from './Workspace';
 
 const ICON = { size: 16, strokeWidth: 1.5, 'aria-hidden': true } as const;
@@ -61,8 +71,8 @@ class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { error:
         <div className="col pad-3">
           <ErrorBox error={this.state.error} />
           <p className="note">
-            This workspace failed to render. Nothing was simulated or changed by this failure. Reload, or go to{' '}
-            <a href="/">the latency experiment</a>.
+            This page failed to show. Nothing was simulated or changed by this failure. Reload, or go back{' '}
+            <a href="/">home</a>.
           </p>
         </div>
       );
@@ -129,118 +139,70 @@ function useBreadcrumb(): Crumb[] {
   return crumbs;
 }
 
-function WorkspaceSwitcher() {
-  const { pathname } = useLocation();
-  const navigate = useNavigate();
-  const current = workspaceFor(pathname);
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLUListElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    const onDown = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node) && e.target !== button.current) setOpen(false);
-    };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
-  }, [open]);
-
-  const close = () => {
-    setOpen(false);
-    button.current?.focus();
-  };
-
-  const onMenuKey = (e: ReactKeyboardEvent<HTMLUListElement>) => {
-    const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? []);
-    const i = items.indexOf(document.activeElement as HTMLElement);
-    if (e.key === 'ArrowDown') items[(i + 1) % items.length]?.focus();
-    else if (e.key === 'ArrowUp') items[(i - 1 + items.length) % items.length]?.focus();
-    else if (e.key === 'Home') items[0]?.focus();
-    else if (e.key === 'End') items[items.length - 1]?.focus();
-    else if (e.key === 'Escape' || e.key === 'Tab') close();
-    else return;
-    e.preventDefault();
-  };
-
+/** "Simple | Detailed": how much research apparatus the pages show (persisted in settings). */
+function DetailToggle({ className }: { className?: string }) {
+  const { settings, update } = useSettings();
   return (
-    <div className="switcher">
-      <button
-        ref={button}
-        type="button"
-        className="switcher-button"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-      >
-        {current?.name ?? 'Workspaces'}
-        <ChevronDown {...ICON} />
-      </button>
-      {open ? (
-        <ul ref={menu} role="menu" aria-label="Workspaces" className="menu" onKeyDown={onMenuKey}>
-          {WORKSPACES.map((w) => (
-            <li key={w.id} role="none">
-              <button
-                type="button"
-                role="menuitem"
-                tabIndex={-1}
-                className="menu-item"
-                aria-current={w === current ? 'page' : undefined}
-                onClick={() => {
-                  setOpen(false);
-                  navigate(w.path);
-                }}
-              >
-                <span className="menu-mnemonic mono">{w.mnemonic}</span>
-                <span>{w.name}</span>
-                <kbd>g {w.chord}</kbd>
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
+    <div role="group" aria-label="Detail level" className={['seg', className ?? ''].filter(Boolean).join(' ')}>
+      {(['simple', 'detailed'] as const).map((d) => (
+        <button
+          key={d}
+          type="button"
+          className="seg-item"
+          aria-pressed={settings.detail === d}
+          title={d === 'simple' ? 'Plain-language answers; method notes and identifiers tucked away' : 'Every evidence label, method note, hash and timestamp'}
+          onClick={() => update({ detail: d })}
+        >
+          {d === 'simple' ? 'Simple' : 'Detailed'}
+        </button>
+      ))}
     </div>
   );
 }
 
-function AccessBadge() {
+function AccessChip() {
   const access = useAccess();
   const w = access.whoami;
   if (access.mode === 'research' && w) {
     return (
-      <span className="row access-badge">
+      <span className="access-chip-group">
         <button
           type="button"
-          className="badge badge-ok"
+          className="chip chip-research"
           data-testid="access-badge"
-          title={`Research access: workspace ${w.workspace.name} (${w.workspace.slug}), scopes ${w.key?.scopes.join(', ') ?? ''}. Activate to change the key.`}
+          title={`Signed in with an API key: workspace ${w.workspace.name} (${w.workspace.slug}), key ${w.key?.display_prefix ?? ''}, scopes ${w.key?.scopes.join(', ') ?? ''}. Activate to change the key.`}
           onClick={access.openKeyDialog}
         >
-          RESEARCH<span className="badge-detail"> {'\u00b7'} key {w.key?.display_prefix}</span>
+          <span className="chip-dot" aria-hidden="true" />
+          <span className="chip-text">{w.workspace.name}</span>
         </button>
-        <button type="button" className="btn-link small" onClick={access.signOut}>
+        <button type="button" className="btn-ghost btn-sm topbar-signin" onClick={access.signOut}>
           Sign out
         </button>
       </span>
     );
   }
+  const demo = access.mode === 'demo';
   return (
-    <button
-      type="button"
-      className="badge badge-neutral"
-      data-testid="access-badge"
-      title={access.mode === 'demo' ? 'Public demo workspace, read-only. Activate to enter an API key.' : 'Access not known yet. Activate to enter an API key.'}
-      onClick={access.openKeyDialog}
-    >
-      {access.mode === 'demo' ? (
-        <>
-          DEMO<span className="badge-detail"> {'\u00b7'} read-only</span>
-        </>
-      ) : (
-        'ACCESS \u2026'
-      )}
-    </button>
+    <span className="access-chip-group">
+      <button
+        type="button"
+        className="chip chip-demo"
+        data-testid="access-badge"
+        title={
+          demo
+            ? 'Public demo: you can open and explore every stored result. Running new simulations needs an API key. Activate to enter one.'
+            : 'Checking access. Activate to enter an API key.'
+        }
+        onClick={access.openKeyDialog}
+      >
+        <span className="chip-dot" aria-hidden="true" />
+        <span className="chip-text">{demo ? 'Demo mode' : 'Checking access\u2026'}</span>
+      </button>
+      <button type="button" className="btn-ghost btn-sm topbar-signin" onClick={access.openKeyDialog}>
+        Sign in with API key
+      </button>
+    </span>
   );
 }
 
@@ -259,13 +221,13 @@ function TopBar({
   return (
     <header className="topbar">
       <NavMenu />
-      <Link to={paths.home()} className="brand" aria-label="BlackBox HFT, home">
+      <Link to={paths.home()} className="brand" aria-label="BlackBox HFT simulator, home">
         <span className="brand-mark" aria-hidden="true" />
-        <span className="brand-name">BlackBox HFT</span>
+        <span className="brand-name">BlackBox</span>
+        <span className="brand-tag">HFT simulator</span>
       </Link>
-      <WorkspaceSwitcher />
       {crumbs.length > 0 ? (
-        <nav aria-label="Context" className="crumbs">
+        <nav aria-label="Context" className="crumbs detail-only">
           <ol>
             {crumbs.map((c, i) => (
               <li key={`${c.to}-${i}`}>
@@ -278,99 +240,157 @@ function TopBar({
         </nav>
       ) : null}
       <span className="spacer" />
-      <button type="button" className="palette-trigger" onClick={onPalette} aria-keyshortcuts="Control+K">
+      <button type="button" className="palette-trigger" onClick={onPalette} aria-keyshortcuts="Control+K" aria-label="Search or run a command">
         <Search {...ICON} />
-        <span>Search or run a command</span>
+        <span className="palette-trigger-text">Search or jump to{'\u2026'}</span>
         <kbd>Ctrl K</kbd>
       </button>
-      <AccessBadge />
-      <button
-        type="button"
-        className="btn-icon"
-        aria-pressed={inspectorOpen}
-        aria-label="Inspector"
-        title="Show or hide the inspector (i)"
-        onClick={onInspector}
-      >
-        {inspectorOpen ? <PanelRightClose {...ICON} /> : <PanelRightOpen {...ICON} />}
-      </button>
-      <button type="button" className="btn-icon" aria-label="Help, shortcuts and settings" title="Help, shortcuts and settings (?)" onClick={onHelp}>
-        <CircleHelp {...ICON} />
-      </button>
+      <DetailToggle className="topbar-detail" />
+      <AccessChip />
+      <span className="topbar-quiet">
+        <button
+          type="button"
+          className="btn-icon btn-ghost topbar-inspector"
+          aria-pressed={inspectorOpen}
+          aria-label="Inspector"
+          title="Show or hide the inspector: details of the selected item and the glossary (i)"
+          onClick={onInspector}
+        >
+          {inspectorOpen ? <PanelRightClose {...ICON} /> : <PanelRightOpen {...ICON} />}
+        </button>
+        <button type="button" className="btn-icon btn-ghost" aria-label="Help, shortcuts and settings" title="Help, shortcuts and settings (?)" onClick={onHelp}>
+          <CircleHelp {...ICON} />
+        </button>
+      </span>
     </header>
   );
 }
 
-/** Narrow viewports: the rail's sections as a labelled list in a modal sheet (focus trapped, Esc closes). */
+// ----- navigation -------------------------------------------------------------------------
+
+/** Whether the "More tools" group is open: closed by default, opened when the page is inside it. */
+function useMoreOpen(): [boolean, (open: boolean) => void] {
+  const { pathname } = useLocation();
+  const inMore = workspaceFor(pathname)?.group === 'more';
+  const [open, setOpen] = useState(inMore);
+  useEffect(() => {
+    if (inMore) setOpen(true);
+  }, [inMore, pathname]);
+  return [open, setOpen];
+}
+
+function NavItem({ w, labelled, onNavigate, className }: { w: WorkspaceDef; labelled: boolean; onNavigate?: () => void; className: string }) {
+  const Icon = w.icon;
+  return (
+    <li>
+      <NavLink
+        to={w.path}
+        end={w.path === '/'}
+        className={({ isActive }) => (isActive ? `${className} active` : className)}
+        title={`${w.name}: ${w.blurb} (g ${w.chord})`}
+        aria-label={labelled ? undefined : w.name}
+        onClick={onNavigate}
+      >
+        <Icon {...ICON} />
+        {labelled ? <span className="rail-name">{w.name}</span> : null}
+      </NavLink>
+    </li>
+  );
+}
+
+function MoreToggle({ open, onToggle, controls, labelled }: { open: boolean; onToggle: () => void; controls: string; labelled: boolean }) {
+  return (
+    <button
+      type="button"
+      className="rail-more-toggle"
+      aria-expanded={open}
+      aria-controls={controls}
+      aria-label={labelled ? undefined : 'More tools'}
+      title={open ? 'Hide the other tools' : 'Show the other tools: research findings, comparisons, risk, reports, jobs, datasets and more'}
+      onClick={onToggle}
+    >
+      {labelled ? (
+        <>
+          <ChevronRight {...ICON} className="rail-more-chevron" />
+          <span>More tools</span>
+        </>
+      ) : (
+        <Ellipsis {...ICON} />
+      )}
+    </button>
+  );
+}
+
+/** Narrow viewports: the navigation as a labelled list in a modal sheet (focus trapped, Esc closes). */
 function NavMenu() {
   const { pathname } = useLocation();
   const current = workspaceFor(pathname);
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useMoreOpen();
+  const close = () => setOpen(false);
   return (
     <>
       <button type="button" className="nav-menu-button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
         <Menu {...ICON} />
-        <span>{current?.name ?? 'Workspaces'}</span>
+        <span>{current?.name ?? 'Menu'}</span>
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title="Workspaces" className="sheet nav-sheet">
+      <Dialog open={open} onClose={close} title="Menu" className="sheet nav-sheet">
         <nav aria-label="Workspaces">
-          {SECTIONS.map((s) => (
-            <section key={s.id} className="nav-sheet-section" aria-labelledby={`nav-sheet-${s.id}`}>
-              <h3 id={`nav-sheet-${s.id}`} className="rail-section-name">
-                {s.name}
-              </h3>
-              <ul>
-                {WORKSPACES.filter((w) => w.section === s.id).map((w) => {
-                  const Icon = w.icon;
-                  return (
-                    <li key={w.id}>
-                      <NavLink to={w.path} end={w.id === 'explore'} className="nav-sheet-item" onClick={() => setOpen(false)}>
-                        <Icon {...ICON} />
-                        <span>{w.name}</span>
-                      </NavLink>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
+          <ul className="nav-sheet-list">
+            {PRIMARY_WORKSPACES.map((w) => (
+              <NavItem key={w.id} w={w} labelled className="nav-sheet-item" onNavigate={close} />
+            ))}
+          </ul>
+          <div className="rail-more">
+            <MoreToggle open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} controls="nav-sheet-more" labelled />
+            <ul id="nav-sheet-more" className="nav-sheet-list" hidden={!moreOpen}>
+              {MORE_WORKSPACES.map((w) => (
+                <NavItem key={w.id} w={w} labelled className="nav-sheet-item" onNavigate={close} />
+              ))}
+            </ul>
+          </div>
         </nav>
+        <section className="nav-sheet-settings" aria-labelledby="nav-sheet-detail">
+          <h3 id="nav-sheet-detail" className="nav-sheet-heading">
+            How much detail
+          </h3>
+          <DetailToggle />
+        </section>
       </Dialog>
     </>
   );
 }
 
-// ----- rail -------------------------------------------------------------------------------
-
 function Rail() {
-  const { settings } = useSettings();
+  const { settings, update } = useSettings();
+  const [moreOpen, setMoreOpen] = useMoreOpen();
+  const labelled = settings.railOpen;
   return (
-    <nav aria-label="Workspaces" className={settings.railOpen ? 'rail rail-open' : 'rail'}>
-      {SECTIONS.map((s) => (
-        <div key={s.id} className="rail-section" role="group" aria-label={s.name}>
-          {settings.railOpen ? <h2 className="rail-section-name">{s.name}</h2> : null}
-          <ul>
-            {WORKSPACES.filter((w) => w.section === s.id).map((w) => {
-              const Icon = w.icon;
-              return (
-                <li key={w.id}>
-                  <NavLink
-                    to={w.path}
-                    end={w.id === 'explore'}
-                    className={({ isActive }) => (isActive ? 'rail-item active' : 'rail-item')}
-                    title={`${s.name}: ${w.name} (g ${w.chord})`}
-                    aria-label={w.name}
-                  >
-                    <Icon {...ICON} />
-                    <span className="rail-mnemonic">{w.mnemonic}</span>
-                    {settings.railOpen ? <span className="rail-name">{w.name}</span> : null}
-                  </NavLink>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+    <nav aria-label="Workspaces" className={labelled ? 'rail rail-open' : 'rail'}>
+      <ul className="rail-list">
+        {PRIMARY_WORKSPACES.map((w) => (
+          <NavItem key={w.id} w={w} labelled={labelled} className="rail-item" />
+        ))}
+      </ul>
+      <div className="rail-more">
+        <MoreToggle open={moreOpen} onToggle={() => setMoreOpen(!moreOpen)} controls="rail-more-list" labelled={labelled} />
+        <ul id="rail-more-list" className="rail-list" hidden={!moreOpen}>
+          {MORE_WORKSPACES.map((w) => (
+            <NavItem key={w.id} w={w} labelled={labelled} className="rail-item" />
+          ))}
+        </ul>
+      </div>
+      <span className="spacer" />
+      <button
+        type="button"
+        className="btn-ghost rail-collapse"
+        aria-label={labelled ? 'Collapse navigation' : 'Expand navigation'}
+        title={labelled ? 'Collapse navigation to icons (\\)' : 'Expand navigation (\\)'}
+        onClick={() => update({ railOpen: !labelled })}
+      >
+        {labelled ? <PanelLeftClose {...ICON} /> : <PanelLeftOpen {...ICON} />}
+        {labelled ? <span>Collapse</span> : null}
+      </button>
     </nav>
   );
 }
@@ -510,7 +530,12 @@ function ShellFrame({ announce }: { announce: (text: string) => void }) {
 
   const commands: PaletteCommand[] = [
     { id: 'inspector', label: 'Toggle inspector', hint: 'i', run: toggleInspector },
-    { id: 'rail', label: 'Toggle rail', hint: '\\', run: () => update({ railOpen: !settings.railOpen }) },
+    { id: 'rail', label: 'Expand or collapse the navigation', hint: '\\', run: () => update({ railOpen: !settings.railOpen }) },
+    {
+      id: 'detail',
+      label: settings.detail === 'simple' ? 'Show detailed view (evidence labels, hashes, method notes)' : 'Show simple view',
+      run: () => update({ detail: settings.detail === 'simple' ? 'detailed' : 'simple' }),
+    },
     {
       id: 'cvd',
       label: settings.sidePalette === 'cvd' ? 'Side colours: green/red' : 'Side colours: blue/orange (CVD palette)',

@@ -9,6 +9,7 @@ import type { OrderDetail } from '../../api/model';
 import type { InstrumentMeta, OrderPair } from '../../api/types';
 import { tifLabel } from '../../components/describe';
 import { DASH, fmtDuration, fmtNum, fmtPrice, fmtQty, humanizeNsText } from '../../components/fmt';
+import { MoreInfo } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { fmtAxisNs, niceStep, ticksBetween } from '../forensics/axis';
 import { eventTitle } from '../forensics/eventFormat';
@@ -73,7 +74,7 @@ export function LifecyclePanel({ story, orderId, details, pair, inst, names, foc
       </p>
       {pair !== null || !details.fast || !details.slow ? (
         <p className="ex-verdict">
-          <span className="ex-verdict-k">What differed</span>{' '}
+          <span className="ex-verdict-k">What differed:</span>{' '}
           {pair === 'identical' ? (
             <strong>Nothing: identical in both scenarios.</strong>
           ) : pair ? (
@@ -91,6 +92,7 @@ export function LifecyclePanel({ story, orderId, details, pair, inst, names, foc
 
       <TimingDiagram details={details} names={names} focus={focus} onPick={onPick} />
 
+      <MoreInfo summary="Every step with its exact time">
       <div className="ex-scroll-x">
         <table className="ex-table ex-life-table">
           <caption className="ex-table-cap">
@@ -174,6 +176,7 @@ export function LifecyclePanel({ story, orderId, details, pair, inst, names, foc
           </tbody>
         </table>
       </div>
+      </MoreInfo>
 
       <div className="ex-row">
         <button type="button" onClick={() => onPick(o.decision_ts)}>
@@ -277,7 +280,7 @@ function Flow({
                         aria-label={`${s.label} in the ${names[k]} scenario at ${fmtSec(s.ts, 6)}${differs(i) ? ', differs between the scenarios' : ''}. Show in the replay`}
                       >
                         <span className="ex-flow-label">{s.label}</span>
-                        <span className="ex-num">{s.key === 'decided' ? fmtSec(s.ts, 6) : `+${fmtDuration(s.ts - decided)}`}</span>
+                        <span className="ex-num">{s.key === 'decided' ? fmtSec(s.ts, 3) : `+${fmtDuration(s.ts - decided)}`}</span>
                       </button>
                     )}
                     {differs(i) ? <span className="ex-flow-diff">differs</span> : null}

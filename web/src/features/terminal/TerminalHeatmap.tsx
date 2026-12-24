@@ -176,7 +176,10 @@ export function TerminalHeatmap({
           {hover ? (
             <>
               <span className="term-hover-item">
-                <ClockText ns={Math.round(hover.t)} />
+                <span className="tnum">{(hover.t / 1e9).toFixed(3)} s</span>{' '}
+                <span className="detail-only">
+                  <ClockText ns={Math.round(hover.t)} />
+                </span>
               </span>
               <span className="term-hover-item">
                 <span className="term-hover-k">price</span> <span className="mono">{fmtPrice(hover.tick, instrument)}</span>
@@ -197,24 +200,26 @@ export function TerminalHeatmap({
           )}
         </div>
       </div>
-      <div className="row term-legend small">
+      <div className="row term-legend small" aria-label="Legend">
         <span>
-          <span className="legend-line legend-line-bid" aria-hidden="true" /> best bid
+          <span className="term-swatch-heat term-swatch-heat-ask" aria-hidden="true" /> Sell orders waiting (asks)
         </span>
         <span>
-          <span className="legend-line legend-line-ask" aria-hidden="true" /> best ask
+          <span className="term-swatch-heat term-swatch-heat-bid" aria-hidden="true" /> Buy orders waiting (bids)
         </span>
         <span>
-          <span className="legend-dot legend-dot-buy" aria-hidden="true" /> market trade (source data)
+          <span className="legend-dot legend-dot-buy" aria-hidden="true" /> Trades
         </span>
         <span>
           <span className="term-swatch-order term-swatch-bid" aria-hidden="true" />
-          <span className="term-swatch-order term-swatch-ask" aria-hidden="true" /> own resting order (modeled)
+          <span className="term-swatch-order term-swatch-ask" aria-hidden="true" /> Our simulated orders
         </span>
         <span>
-          <span className="term-swatch-fill" aria-hidden="true" /> simulated fill (modeled)
+          <span className="term-swatch-fill" aria-hidden="true" /> Our fills
         </span>
-        <span>
+        <span className="detail-only">
+          <span className="legend-line legend-line-bid" aria-hidden="true" /> best bid{' '}
+          <span className="legend-line legend-line-ask" aria-hidden="true" /> best ask{' '}
           <span className="legend-line legend-line-cursor" aria-hidden="true" /> cursor (exchange clock)
         </span>
       </div>

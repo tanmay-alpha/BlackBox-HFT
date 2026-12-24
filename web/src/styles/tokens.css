@@ -1,47 +1,51 @@
 /*
- * Design tokens (docs/engineering/UI_DESIGN_SPEC.md §4). The only file that holds colour values.
+ * Design tokens. The only file that holds colour values.
  *
- * Colour carries meaning only: side (bid/ask), sign (up/down), the four evidence bases and status.
- * Surfaces are neutral. Evidence bases also differ by border style (observed solid, modeled dashed,
- * derived double, unobservable dotted) so they never depend on colour vision.
+ * A calm dark theme: deep blue-charcoal surfaces that step up in lightness, soft translucent
+ * borders, one indigo accent. Colour carries meaning only: side (bid/ask), sign (up/down), the
+ * four evidence bases and status. Evidence bases also differ by border style (observed solid,
+ * modeled dashed, derived double, unobservable dotted) so they never depend on colour vision.
+ * Every text token reaches WCAG AA (4.5:1) on every surface token, `--bg-selected` included.
  */
 
 :root {
   color-scheme: dark;
 
-  /* Soft charcoal surfaces; depth comes from spacing, not bright outlines. */
-  --bg-0: #111316;
-  --bg-1: #171A1E;
-  --bg-2: #1E2228;
-  --bg-3: #282E36;
-  --bg-selected: #202E40;
+  /* Surfaces: page, card, raised (menus, hovered controls), pressed. */
+  --bg-0: #0B0F17;
+  --bg-1: #111723;
+  --bg-2: #161D2B;
+  --bg-3: #1E2638;
+  --bg-selected: #1E2546;
 
-  /* Lines */
-  --border-subtle: #262C33;
-  --border: #333B45;
-  --border-strong: #495563;
-  --border-control: #46515F;
+  /* Lines: translucent white so they sit softly on any surface. */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --border-control: rgba(255, 255, 255, 0.13);
 
-  /* Text */
-  --fg-0: #E8EDF2;
-  --fg-1: #AFB9C5;
-  --fg-2: #8996A6;
-  --fg-disabled: #66717F;
+  /* Text, three levels (+ disabled, exempt from contrast minimums). */
+  --fg-0: #E8ECF4;
+  --fg-1: #A9B3C7;
+  --fg-2: #8B96AD;
+  --fg-disabled: #5D6779;
 
   /* Interaction: the single accent. Fills only on primary actions; elsewhere it is a line or text. */
-  --accent: #93B7E4;
-  --accent-hover: #ABC8EC;
-  --on-accent: #0F1722;
-  --focus-ring: var(--accent);
-  --error-weak: #3B2526;
+  --accent: #7C8CFF;
+  --accent-hover: #98A5FF;
+  --accent-weak: rgba(124, 140, 255, 0.14);
+  --accent-line: rgba(124, 140, 255, 0.45);
+  --on-accent: #0B0F17;
+  --focus-ring: #98A5FF;
+  --error-weak: #3A2128;
 
   /* Market semantics (default palette) */
   --bid: #3FB68B;
   --ask: #EB6F66;
   --up: #3FB68B;
   --down: #EB6F66;
-  --bid-weak: #1C322D;
-  --ask-weak: #3B2526;
+  --bid-weak: #15302A;
+  --ask-weak: #3A2128;
   --bid-bar: #2C6E57;
   --ask-bar: #8A4643;
 
@@ -52,28 +56,33 @@
   --unobservable: #9AA0A8;
 
   /* Status */
-  --ok: #74BE87;
-  --warn: #D8C25A;
-  --error: #F2675C;
+  --ok: #5FCB8A;
+  --warn: #E2C25B;
+  --error: #F27268;
   --info: var(--accent);
 
-  /* Typography (§4.4). Fonts are self-hosted (CSP font-src 'self'). */
+  /* Typography. Inter everywhere (numbers set tabular); JetBrains Mono only for code and
+     identifiers (`.mono`, `code`). Fonts are self-hosted (CSP font-src 'self'). */
   --font-sans: 'Inter', system-ui, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, Consolas, monospace;
   --text-2xs: 11px;
-  --lh-2xs: 14px;
+  --lh-2xs: 16px;
   --text-xs: 12px;
   --lh-xs: 18px;
   --text-sm: 14px;
   --lh-sm: 20px;
   --text-md: 15px;
-  --lh-md: 22px;
+  --lh-md: 24px;
   --text-lg: 18px;
   --lh-lg: 26px;
   --text-xl: 24px;
   --lh-xl: 32px;
+  --text-2xl: 32px;
+  --lh-2xl: 40px;
+  --text-3xl: 44px;
+  --lh-3xl: 52px;
 
-  /* 4 px grid (§4.5) */
+  /* Spacing: an 8 px grid (4 px half-step for tight controls). */
   --sp-1: 4px;
   --sp-2: 8px;
   --sp-3: 12px;
@@ -81,33 +90,43 @@
   --sp-5: 20px;
   --sp-6: 24px;
   --sp-8: 32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
 
   --h-topbar: 56px;
   --h-statusbar: 32px;
-  --w-rail: 56px;
-  --w-rail-open: 224px;
-  --h-panel-head: 44px;
-  --h-toolbar: 48px;
-  --h-tab: 36px;
-  --h-control: 32px;
+  --w-rail: 64px;
+  --w-rail-open: 240px;
+  --h-panel-head: 48px;
+  --h-toolbar: 52px;
+  --h-tab: 40px;
+  --h-control: 36px;
   /* Minimum touch target on phones and coarse pointers (WCAG 2.5.5, 44 × 44 CSS px). */
   --h-touch: 44px;
-  --h-row: 36px;
+  --h-row: 40px;
   --h-row-compact: 28px;
   --w-inspector: 320px;
 
-  /* Radii: controls and badges use 1, panels/menus/dialogs use 2. Nothing rounder. */
+  /* Radii: 6 controls and badges, 10 menus and popovers, 14 dialogs; cards 12. */
   --radius-0: 0;
   --radius-1: 6px;
-  --radius-2: 8px;
+  --radius-2: 10px;
+  --radius-3: 14px;
+  --radius-card: 12px;
+  --radius-full: 999px;
 
-  /* Uppercase labels (badges, pills, notice tags, section names) are Inter, never mono. */
-  --track-caps: 0.05em;
+  /* Small labels (legends, section names) keep a little tracking; nothing is set in capitals. */
+  --track-caps: 0.02em;
 
-  --shadow-float: 0 8px 28px rgba(0, 0, 0, 0.24);
-  --scrim: rgba(0, 0, 0, 0.6);
+  /* Elevation */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px rgba(0, 0, 0, 0.22);
+  --shadow-float: 0 12px 40px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(4, 6, 12, 0.66);
 
-  --dur-fast: 120ms;
+  --dur-fast: 140ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
 }
 
 /* Colour-vision-deficiency palette: setting "Side colours: blue/orange". */
@@ -116,29 +135,30 @@
   --ask: #E8953A;
   --up: #5AA2E6;
   --down: #E8953A;
-  --bid-weak: #212E3D;
-  --ask-weak: #3A2C1E;
+  --bid-weak: #1A2B3F;
+  --ask-weak: #3A2B1C;
   --bid-bar: #3B6389;
   --ask-bar: #895B2B;
 }
 
 /* Density (setting, `bb.density.v1`). Rows stay on the 4 px grid. */
 :root[data-density='comfortable'] {
-  --h-row: 44px;
+  --h-row: 48px;
 }
 
 :root[data-density='compact'] {
   --h-row: var(--h-row-compact);
 }
 
-/* Phones and touch screens: every control, tab and the status bar grow to the 44 px touch target.
-   Table rows too, whatever the density setting (the extra `:root`s outrank `[data-density]`), so a
-   link or button in a cell gets a full-height target without overlapping the next row's. */
+/* Phones and touch screens: every control and tab grows to the 44 px touch target. Table rows
+   too, whatever the density setting (the extra `:root`s outrank `[data-density]`), so a link or
+   button in a cell gets a full-height target without overlapping the next row's. The status bar
+   stays one slim 40 px line; its single control carries a 44 px hit frame (shell.css). */
 @media (max-width: 599px), (pointer: coarse) {
   :root {
     --h-control: var(--h-touch);
     --h-tab: var(--h-touch);
-    --h-statusbar: var(--h-touch);
+    --h-statusbar: 40px;
   }
 
   :root:root:root {

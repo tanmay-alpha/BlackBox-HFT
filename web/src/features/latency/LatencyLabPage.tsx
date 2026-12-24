@@ -16,6 +16,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { getApiKey } from '../../api/auth';
 import { api, BUSY_ATTEMPTS, DEMO_WORKSPACE, isAbort, isBusy, retryBusy } from '../../api/client';
+import { simNoteText } from '../risk/SimNote';
 import type { Comparison, Demo, Run, RunDetail } from '../../api/model';
 import type { DatasetManifest, InstrumentMeta, MetricRow, OrderPair, PairClass } from '../../api/types';
 import { ConfigValue, configDiffRows, metricLabel, variedPaths } from '../../components/configValue';
@@ -27,7 +28,7 @@ import { controlledItem, pathLabel, runLabelText, unitLabel, useDemoTitles } fro
 import { digitsForUnit } from '../../components/ns';
 import { ToolbarDivider } from '../../components/Toolbar';
 import { Term } from '../../components/Tooltip';
-import { Badge, BasisBadge, ClockText, Empty, ErrorBox, HashText, Notice, Panel, SideBadge, Spinner, TimeDigitsContext, useAsync } from '../../components/ui';
+import { Badge, BasisBadge, ClockText, Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, SideBadge, Spinner, TimeDigitsContext, useAsync } from '../../components/ui';
 import { GatedButton, useAccess } from '../../shell/access';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
@@ -476,22 +477,33 @@ export default function LatencyLabPage() {
   // One scrolling page: docked quadrants left most panels a few rows tall (one showed 32 of its
   // 657 px at 1024 wide), so every panel takes the height of its content.
   return (
-    <Workspace context={context} toolbar={toolbar} scroll>
+    <Workspace context={context} toolbar={toolbar} scroll ownHeading>
       <TimeDigitsContext.Provider value={manifest ? digitsForUnit(manifest.timestamps.input_unit) : 9}>
         <div className="col set-page">
+          <header className="set-hero">
+            <p className="hero-eyebrow">Compare a set of runs</p>
+            <h1 className="hero-title">{demo ? demo.title : 'Several runs against one baseline'}</h1>
+            {demo ? <p className="hero-lede">{demo.question}</p> : null}
+            {ready && pair ? <SetSummary pair={pair} /> : null}
+            <p className="note-sim">{simNoteText(dataset.data ? dataset.data.kind === 'synthetic' : null)}</p>
+          </header>
+          {ready ? <MetricsPanel pair={pair} state={pairState} /> : null}
           {runSet}
           {ready ? (
             <>
-              {demoId !== null ? (
-                <DemoPanel demoId={demoId} demo={demo} ids={ids} loading={demos.loading || baseListed.loading} error={demos.error ?? baseListed.error} />
-              ) : null}
-              <VariablesPanel pair={pair} state={pairState} />
-              <MetricsPanel pair={pair} state={pairState} />
-              <div className="set-duo">
-                <AlignmentPanel pair={pair} state={pairState} />
-                <InterpretationPanel pair={pair} state={pairState} />
-              </div>
               {demoId === 'gross_vs_net' ? <GrossToNet ids={ids} runs={runs.data} loading={runs.loading} /> : null}
+              <MoreInfo summary="How the runs differ, order by order" className="set-more">
+                <div className="col set-more-body">
+                  {demoId !== null ? (
+                    <DemoPanel demoId={demoId} demo={demo} ids={ids} loading={demos.loading || baseListed.loading} error={demos.error ?? baseListed.error} />
+                  ) : null}
+                  <VariablesPanel pair={pair} state={pairState} />
+                  <div className="set-duo">
+                    <AlignmentPanel pair={pair} state={pairState} />
+                    <InterpretationPanel pair={pair} state={pairState} />
+                  </div>
+                </div>
+              </MoreInfo>
             </>
           ) : null}
         </div>
@@ -922,6 +934,31 @@ function VariablesPanel({ pair, state }: { pair: PairPanelProps | null; state: R
   );
 }
 
+/** One sentence: the baseline's net P&L and the best and worst run against it, as served. */
+function SetSummary({ pair }: { pair: PairPanelProps }) {
+  const titles = useDemoTitles();
+  const nets = ok(pair).map((c, i) => ({ i: i + 1, row: c?.metrics.find((r) => r.key === 'net_pnl') ?? null }));
+  const known = nets.filter((n): n is { i: number; row: MetricRow } => n.row !== null && n.row.b !== null);
+  const base = known[0]?.row.a ?? null;
+  if (known.length === 0 || base === null) return null;
+  const sorted = [...known].sort((x, y) => (y.row.b as number) - (x.row.b as number));
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  const name = (i: number) => runLabel(pair.runs, pair.ids, i, titles);
+  return (
+    <p className="lede set-summary">
+      The baseline ends at <span className="tnum">{fmtMetric(base, best.row)}</span> profit after fees. Best of the others:{' '}
+      <strong>{name(best.i)}</strong> at <span className="tnum">{fmtMetric(best.row.b, best.row)}</span>
+      {worst.i !== best.i ? (
+        <>
+          ; weakest: <strong>{name(worst.i)}</strong> at <span className="tnum">{fmtMetric(worst.row.b, worst.row)}</span>
+        </>
+      ) : null}
+      .
+    </p>
+  );
+}
+
 function MetricLabel({ row }: { row: MetricRow }) {
   const label = metricLabel(row);
   const term: GlossaryKey | undefined = row.key.startsWith('markout_') ? 'markout' : METRIC_TERM[row.key];
@@ -1256,7 +1293,7 @@ function GrossToNet({ ids, runs, loading }: { ids: string[]; runs: Settled<RunDe
             <span className="num">{fmtPnl(r.m.spread_capture, 4)}</span>
           </div>
           {Math.abs(r.gap) > 1e-9 * Math.max(1, Math.abs(r.m.net_pnl)) ? (
-            <Notice tag="WARN" tone="warn">
+            <Notice tag="Note" tone="warn">
               Reported net P&amp;L differs from realized + unrealized − fees by{' '}
               <span className="mono">{fmtSigned(r.gap, 8)}</span> (quote).
             </Notice>

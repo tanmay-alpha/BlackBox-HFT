@@ -208,31 +208,55 @@ export function useElapsedSeconds(): number {
   return elapsed;
 }
 
+/** What a sleeping free-tier host needs, in plain words. */
+export const WAKING_TEXT = 'Waking the demo server (free hosting) \u2014 this can take up to a minute.';
+
 /**
- * Static loading line with an elapsed-time counter; no animation (§4.5, §6.9). While the API is
- * waking it says so (§10.1). The counter is visual only: inside the status region it would be
- * re-announced every second.
+ * Loading line: a small turning ring (static under reduced motion), the label and an elapsed-time
+ * counter. While the API is waking it says so, on its own line. The counter is visual only:
+ * inside the status region it would be re-announced every second.
  */
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   const elapsed = useElapsedSeconds();
   const waking = useApiPhase() === 'waking';
   return (
     <span className="spinner" role="status">
-      {label}
-      {'\u2026'}
-      {elapsed > 0 ? <span className="mono" aria-hidden="true">{` ${elapsed} s`}</span> : null}
-      {waking ? ' \u2014 the API is waking up (free host; first response can take about a minute)' : null}
+      <span className="spinner-ring" aria-hidden="true" />
+      <span>
+        {label}
+        {'\u2026'}
+        {elapsed > 0 ? <span className="spinner-elapsed" aria-hidden="true">{` ${elapsed} s`}</span> : null}
+      </span>
+      {waking ? <span className="spinner-waking">{WAKING_TEXT}</span> : null}
     </span>
   );
 }
 
+/** A plain-language title for each failure state; the server's own words follow it. */
+const ERROR_TITLE: Partial<Record<string, string>> = {
+  waking: 'The demo server is waking up',
+  network: 'Can\u2019t reach the server',
+  unauthorized: 'Your API key was not accepted',
+  forbidden: 'Your API key can\u2019t do this',
+  not_found: 'We couldn\u2019t find that',
+  conflict: 'This changed since it was loaded',
+  invalid: 'Some settings need fixing',
+  budget_exceeded: 'That is too large for the demo server',
+  rate_limited: 'Too many requests \u2014 please wait a moment',
+  quota_exceeded: 'You\u2019ve reached your usage limit',
+  response_too_large: 'That answer is too large to load at once',
+  unavailable: 'The server is busy right now',
+};
+
 /**
- * Shows a failure exactly as reported. For API errors the server's code, message and request id
- * are printed verbatim, with the envelope's `details` (limits, quotas, problems) as facts
- * (API_CONTRACT §2). An `invalid_config` lists every problem, one per line.
+ * A failure in plain language: a title for its kind, the server's message and what to do, then a
+ * Retry button. The technical record (code, status, request id and the envelope's `details`:
+ * limits, quotas, every `invalid_config` problem, API_CONTRACT §2) is kept verbatim behind
+ * "Technical details", open in the detailed view.
  */
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const [copied, setCopied] = useState(false);
+  const detail = useDetail();
   if (error === null || error === undefined) return null;
   const view = describeError(error);
   const copy = () => {
@@ -240,26 +264,30 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
   };
   return (
     <div className="error-box" role="alert" data-error-state={view.state}>
-      <div className="error-box-head">{view.head}</div>
+      <div className="error-box-head">{ERROR_TITLE[view.state] ?? 'Something went wrong'}</div>
       <div className="error-box-message">{view.message}</div>
-      {view.facts.length > 0 ? (
-        <ul className="error-box-facts mono">
-          {view.facts.map((f) => (
-            <li key={f}>{f}</li>
-          ))}
-        </ul>
-      ) : null}
       {view.action ? <div className="error-box-action">{view.action}</div> : null}
-      <div className="error-box-actions">
-        {onRetry && view.state !== 'not_found' ? (
-          <button type="button" onClick={onRetry}>
+      {onRetry && view.state !== 'not_found' ? (
+        <div className="error-box-actions">
+          <button type="button" className="btn-primary" onClick={onRetry}>
             Retry
           </button>
+        </div>
+      ) : null}
+      <details className="error-box-tech" open={detail === 'detailed' || undefined}>
+        <summary>Technical details</summary>
+        <p className="mono error-box-code">{view.head}</p>
+        {view.facts.length > 0 ? (
+          <ul className="error-box-facts mono">
+            {view.facts.map((f) => (
+              <li key={f}>{f}</li>
+            ))}
+          </ul>
         ) : null}
-        <button type="button" onClick={copy}>
+        <button type="button" className="btn-sm" onClick={copy}>
           {copied ? 'Copied' : 'Copy details'}
         </button>
-      </div>
+      </details>
     </div>
   );
 }

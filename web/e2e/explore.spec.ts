@@ -1,13 +1,14 @@
-// Anonymous visitor on the public latency experiment (`/`): the question, the stored answer (every
-// number checked against the API), the jump to the first divergence (URL, focus, lifecycle of
-// both scenarios, book at the jump time), the assumptions, the forensics round trip (state and
-// scroll restored), narrow viewports without horizontal overflow, and a keyboard-only path.
+// Anonymous visitor on the public latency experiment (`/experiment`): the plain question, the stored
+// answer and scenario cards (every number checked against the API), the jump to the first difference
+// (URL, focus, lifecycle of both runs, book at the jump time), the method section, the forensics
+// round trip (state and scroll restored), narrow viewports without horizontal overflow, and a
+// keyboard-only path.
 
 import type { APIRequestContext, Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
 
-const QUESTION = 'What changes when a market-making strategy receives and executes orders more slowly?';
+const QUESTION = /^What happens when a trading strategy reacts .*slower\?$/;
 const DEMO_ID = 'cost_of_latency';
 
 interface DemoRun {
@@ -90,7 +91,7 @@ function metricOf(s: Stored, key: string, which: 'fast' | 'slow'): number {
 }
 
 async function openExplore(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/experiment');
   await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
   await expect(page.locator('.ex-chart-host canvas').first()).toBeVisible();
 }
@@ -114,30 +115,32 @@ test('guided journey: answer from the API, first divergence, assumptions, forens
   expect(first, 'the stored comparison has a first divergence').toBeTruthy();
 
   await openExplore(page);
-  await expect(page.getByText('Synthetic data', { exact: true })).toBeVisible();
-  await expect(page.getByText('No market impact', { exact: true })).toBeVisible();
+  await expect(page.locator('.ex-note-sim')).toHaveText('Simulated results on synthetic market data — not real trading.');
 
-  // The answer and the result table carry the stored numbers.
+  // The one-sentence answer and the two scenario cards carry the stored numbers.
   const answer = page.locator('.ex-answer');
   for (const k of ['fast', 'slow'] as const) {
-    await expect(answer).toContainText(`at ${s[k].name}`, { ignoreCase: true });
+    await expect(answer).toContainText(`the ${s[k].name} version`);
     await expect(answer).toContainText(num(s[k].netPnl, 2));
   }
-  await expect(answer).toContainText('A smaller loss is still a loss');
-  const results = page.locator('.ex-results-wide');
+  const why = page.locator('.ex-results-sec .more-info');
+  await why.locator('summary').click();
+  await expect(why).toContainText('A smaller loss is still a loss');
   for (const k of ['fast', 'slow'] as const) {
-    const row = results.locator('tbody tr', { hasText: s[k].name }).first();
+    const row = page.locator(`.ex-card[data-scenario='${k}']`);
+    await expect(row).toContainText(s[k].name);
     await expect(row).toContainText(num(metricOf(s, 'fill_count', k), 0));
     await expect(row).toContainText(num(metricOf(s, 'fees', k), 2));
     await expect(row).toContainText(num(metricOf(s, 'net_pnl', k), 2));
   }
 
-  // First divergence: URL, focus, both scenarios in the lifecycle, book at the jump time.
-  await page.getByRole('button', { name: /^First divergence/ }).click();
+  // First difference: URL, focus, both scenarios in the lifecycle, book at the jump time.
+  await page.getByRole('button', { name: /^First difference/ }).click();
   await expect(page).toHaveURL(new RegExp(`[?&]order=${first!.order_id}(&|$)`));
   await expect(page).toHaveURL(new RegExp(`[?&]t=${ns(first!.decision_ts)}(&|$)`));
   const heading = page.getByRole('heading', { name: `Order ${first!.order_id} in both scenarios` });
   await expect(heading).toBeFocused();
+  await page.getByText('Every step with its exact time').click();
   const life = page.locator('.ex-life-table');
   await expect(life.locator('thead')).toContainText(s.fast.name);
   await expect(life.locator('thead')).toContainText(s.slow.name);
@@ -150,11 +153,9 @@ test('guided journey: answer from the API, first divergence, assumptions, forens
   const bookAt = await page.locator('.ex-ladder .ex-num').first().innerText();
   expect(Number.parseFloat(bookAt)).toBeLessThanOrEqual(ns(first!.decision_ts) / 1e9);
 
-  // Assumptions.
-  await page.getByRole('button', { name: /^Assumptions & limits/ }).click();
-  await expect(page).toHaveURL(/[?&]step=4(&|$)/);
+  // Method, assumptions and limits sit behind one disclosure.
+  await page.getByText('Method, assumptions and limits').click();
   await expect(page.getByRole('heading', { name: 'What the model assumes (identical in both)' })).toBeVisible();
-  await expect(page.getByText('Technical details and identifiers')).toBeVisible();
 
   // Forensics and back: the view and the scroll position come back.
   const link = page.getByRole('link', { name: `Full forensics for this order (${s.fast.name}) →` });
@@ -166,7 +167,7 @@ test('guided journey: answer from the API, first divergence, assumptions, forens
   await page.goBack();
   await expect(page).toHaveURL(viewUrl);
   await expect(heading).toBeVisible();
-  await expect(page.locator('.ex-life-table')).toBeVisible();
+  await expect(page.locator('.ex-flow')).toBeVisible();
   await expect.poll(() => scrollerTop(page)).toBe(top);
 });
 
@@ -179,14 +180,14 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await openExplore(page);
     await noHorizontalOverflow(page);
-    // The chart starts within the first screen.
-    const chartTop = await page.locator('.ex-chart-wrap').evaluate((el) => el.getBoundingClientRect().top);
-    expect(chartTop).toBeLessThan(height);
+    // The answer and both scenario cards start within the first screen.
+    const cardsTop = await page.locator('.ex-cards').evaluate((el) => el.getBoundingClientRect().top);
+    expect(cardsTop).toBeLessThan(height);
 
-    await page.getByRole('button', { name: /^First divergence/ }).click();
+    await page.getByRole('button', { name: /^First difference/ }).click();
     const first = s.comparison.alignment!.first_divergence!;
     await expect(page.getByRole('heading', { name: `Order ${first.order_id} in both scenarios` })).toBeFocused();
-    await expect(page.locator('.ex-life-table')).toBeVisible();
+    await expect(page.locator('.ex-flow')).toBeVisible();
     await noHorizontalOverflow(page);
     // The console never scrolls as a document; nothing below it shows through.
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -199,18 +200,18 @@ for (const [width, height] of [
   });
 }
 
-test('keyboard only: reach the first divergence, read its lifecycle, change step', async ({ page, request }) => {
+test('keyboard only: reach the first difference, read its lifecycle, change step', async ({ page, request }) => {
   const s = await experiment(request);
   const first = s.comparison.alignment!.first_divergence!;
   await openExplore(page);
   await page.locator('body').focus();
 
   let reached = false;
-  for (let i = 0; i < 60 && !reached; i += 1) {
+  for (let i = 0; i < 90 && !reached; i += 1) {
     await page.keyboard.press('Tab');
-    reached = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim().startsWith('First divergence'));
+    reached = await page.evaluate(() => (document.activeElement?.textContent ?? '').trim().startsWith('First difference'));
   }
-  expect(reached, 'Tab reaches "First divergence"').toBe(true);
+  expect(reached, 'Tab reaches "First difference"').toBe(true);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: `Order ${first.order_id} in both scenarios` })).toBeFocused();
   await expect(page).toHaveURL(/[?&]step=3(&|$)/);
@@ -221,8 +222,8 @@ test('keyboard only: reach the first divergence, read its lifecycle, change step
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(new RegExp(`[?&]t=${ns(first.decision_ts)}(&|$)`));
 
-  // `]` goes to the next guided step from anywhere outside a text field.
-  await page.keyboard.press(']');
-  await expect(page).toHaveURL(/[?&]step=4(&|$)/);
-  await expect(page.getByRole('heading', { name: 'What the model assumes (identical in both)' })).toBeVisible();
+  // `[` goes to the previous guided step from anywhere outside a text field.
+  await page.keyboard.press('[');
+  await expect(page).toHaveURL(/[?&]step=2(&|$)/);
+  await expect(page.getByRole('button', { name: 'Show the first difference' })).toBeVisible();
 });

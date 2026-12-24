@@ -45,6 +45,10 @@ test('execution_validation: every pair classified from stored comparisons, no bu
   // The pair panels show what was stored: aligned pairs with a first divergence or none, the
   // metrics-only pairs without alignment.
   await expect(page.getByRole('heading', { name: 'Key metrics' })).toBeVisible();
+  // Answer first: one h1, the one-line simulated note, and the per-order detail folded away.
+  await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  await expect(page.getByText('Simulated results on synthetic market data — not real trading.')).toBeVisible();
+  await expect(page.getByText('How the runs differ, order by order')).toBeVisible();
   await expect(page.getByText(/Status metrics only: no per-order alignment/)).toHaveCount(2);
   await expect(page.getByText(/Status metrics_only:/)).toHaveCount(0);
 

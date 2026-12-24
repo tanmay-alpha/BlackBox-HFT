@@ -15,22 +15,22 @@ import {
 } from '../../components/fmt';
 import { reasonText, runLabelText, useDemoTitles } from '../../components/labels';
 import { digitsForUnit, fmtNsUtc } from '../../components/ns';
-import { useMediaQuery, usePhone } from '../../components/PaneTabs';
+import { useMediaQuery } from '../../components/PaneTabs';
 import { SplitPane, type Pane } from '../../components/SplitPane';
 import { Tabs } from '../../components/Tabs';
 import { cssVar } from '../../components/theme';
 import { Term } from '../../components/Tooltip';
 import {
-  BasisBadge, ClockText, Empty, ErrorBox, HashText, Notice, Panel, Pill, SideBadge, Spinner, Stat,
+  BasisBadge, ClockText, Empty, ErrorBox, MoreInfo, Notice, Panel, Pill, SideBadge, Spinner, Stat,
   TimeDigitsContext, useAsync,
 } from '../../components/ui';
 import type { AsyncResult } from '../../components/ui';
 import { useAccess } from '../../shell/access';
+import { useDetail } from '../../shell/settings';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
 import { outcomeTone } from '../forensics/labels';
 import { CopyableHash } from './CopyableHash';
-import { RunContextLinks } from './RunContextLinks';
 import { lastPerSecond, TimeSeriesChart } from './TimeSeriesChart';
 import type { ChartSeries } from './TimeSeriesChart';
 import './runs.css';
@@ -85,68 +85,70 @@ export default function RunOverviewPage() {
   );
 }
 
+/** The answer to "how did it go?" in one plain sentence, computed from the run's own metrics. */
+function pnlSentence(m: Pick<Metrics, 'net_pnl' | 'fees'>): string {
+  const net = m.net_pnl;
+  const gross = net + m.fees;
+  const amount = (x: number) => fmtMoney(Math.abs(x), 2);
+  const head =
+    Math.abs(net) < 0.005
+      ? 'This simulation broke even after fees.'
+      : `This simulation ${net > 0 ? 'made' : 'lost'} ${amount(net)} (quote currency) after fees.`;
+  if (Math.abs(m.fees) < 0.005) return `${head} It paid no fees.`;
+  const flat = Math.abs(gross) < 0.1 * Math.max(Math.abs(net), Math.abs(m.fees));
+  const before = flat
+    ? `Before fees it was roughly flat (${fmtPnl(gross, 2)})`
+    : `Before fees it ${gross > 0 ? 'made' : 'lost'} ${amount(gross)}`;
+  const fees =
+    m.fees < 0
+      ? `rebates of ${amount(m.fees)} added to it`
+      : flat || (gross > 0) !== (net > 0)
+        ? `fees of ${amount(m.fees)} made the difference`
+        : `fees took ${amount(m.fees)}`;
+  return `${head} ${before}; ${fees}.`;
+}
+
 function RunOverview({ runId }: { runId: string }) {
   const run = useAsync((signal) => api.run(runId, { signal }), [runId]);
   const access = useAccess();
-  const phone = usePhone();
   const rawLabel = run.data?.label ?? '';
   const label = runLabelText(rawLabel, useDemoTitles());
-  const meta = run.data
-    ? `${strategyName(run.data.strategy_kind)} \u00b7 ${run.data.dataset.id} v${run.data.dataset.version} \u00b7 latency ${latencyLabel(run.data.config.execution.order_latency)}`
-    : null;
-  // Until the run is read (and when it is not found) its actions have nothing to act on.
-  const off = !run.data;
-  const action = (to: string, text: string, primary = false) =>
-    off ? (
-      <button type="button" className={primary ? 'btn btn-primary' : 'btn'} disabled>
-        {text}
-      </button>
-    ) : (
-      <Link className={primary ? 'btn btn-primary' : 'btn'} to={to}>
-        {text}
-      </Link>
-    );
   return (
     <Workspace
       context={label || runId}
-      layout
+      scroll
+      ownHeading
       toolbar={
         <>
-          <Link className="btn" to={paths.runs()}>All runs</Link>
-          <span className="run-context">
-            {label ? <span className="run-context-label" title={rawLabel}>{label}</span> : null}
-            {meta ? <span className="run-context-meta dim" title={meta}>{meta}</span> : null}
-            <HashText hash={runId} />
-          </span>
-          {action(paths.bookRun(runId), 'Open in Order Book Replay', true)}
-          {phone ? null : action(paths.comparePair(runId), 'Compare with\u2026')}
-          {phone ? null : <RunContextLinks runId={runId} omit={['overview', 'replay', 'compare']} disabled={off} />}
-          {/* Downloads and rarer actions behind one disclosure: eleven buttons wrapped into a
-              424 px toolbar on a phone and four rows on a 1024 px screen. */}
+          <Link className="btn" to={paths.runs()}>← All results</Link>
+          {/* Downloads and rarer actions behind one disclosure. */}
           <details className="ws-more">
-            <summary title="Downloads, sweep from this run, open in the Strategy Lab, reload">{phone ? 'More actions' : 'More'}</summary>
+            <summary title="Downloads, sweep from this run, open in the Strategy Lab, reload">More actions</summary>
             <div className="ws-more-body">
-              {phone ? action(paths.comparePair(runId), 'Compare with\u2026') : null}
-              {phone ? <RunContextLinks runId={runId} omit={['overview', 'replay', 'compare']} disabled={off} /> : null}
-              <DownloadButtons runId={runId} disabled={off} />
-              {action(paths.sweepForm(runId), 'Sweep from this run')}
-              {action(paths.strategy({ from: runId }), 'Open in Strategy Lab')}
+              <DownloadButtons runId={runId} disabled={!run.data} />
+              {run.data ? <Link className="btn" to={paths.sweepForm(runId)}>Sweep from this run</Link> : null}
+              {run.data ? <Link className="btn" to={paths.strategy({ from: runId })}>Open in Strategy Lab</Link> : null}
               <button type="button" onClick={run.reload} disabled={run.loading}>Reload run</button>
             </div>
           </details>
         </>
       }
     >
-      {run.error instanceof ApiError && run.error.status === 404 && access.mode !== 'research' ? (
-        <Empty>
-          Run <span className="mono">{runId}</span> was not found. It may be private to a workspace: runs created with
-          an API key are visible only with that workspace&apos;s key.{' '}
-          <button type="button" onClick={access.openKeyDialog}>Enter API key</button>
-        </Empty>
-      ) : (
-        <LoadState result={run} label="Loading run manifest and metrics" />
-      )}
-      {run.data ? <RunContents run={run.data} /> : null}
+      <div className="page run-page">
+        {run.error instanceof ApiError && run.error.status === 404 && access.mode !== 'research' ? (
+          <>
+            <h1 className="hero-title">Result not found</h1>
+            <Empty>
+              Run <span className="mono">{runId}</span> was not found. It may be private to a workspace: runs created with
+              an API key are visible only with that workspace&apos;s key.{' '}
+              <button type="button" onClick={access.openKeyDialog}>Enter API key</button>
+            </Empty>
+          </>
+        ) : (
+          <LoadState result={run} label="Loading the result" />
+        )}
+        {run.data ? <RunContents run={run.data} label={label} /> : null}
+      </div>
     </Workspace>
   );
 }
@@ -180,7 +182,7 @@ function DownloadButtons({ runId, disabled }: { runId: string; disabled: boolean
   );
 }
 
-function RunContents({ run }: { run: RunDetail }) {
+function RunContents({ run, label }: { run: RunDetail; label: string }) {
   // The instrument and clock precision of the exact dataset version this run used.
   const dataset = useAsync(
     (signal) => api.datasetVersion(run.dataset.id, run.dataset.version, { signal }),
@@ -190,17 +192,20 @@ function RunContents({ run }: { run: RunDetail }) {
   const instrument = manifest?.instrument ?? null;
   const digits = manifest ? digitsForUnit(manifest.timestamps.input_unit) : 9;
   const [tab, setTab] = useState<RunTab>('metrics');
-  // Below 960 px the panes stack in one scrolling flow; the key figures join that flow instead of
-  // sitting fixed above it, and the blotter and details each take one screen of the scroller.
+  const detail = useDetail();
+  // Below 960 px the panes stack in one scrolling flow; the blotter and details each take one
+  // screen of the scroller.
   const narrow = useMediaQuery(STACK_QUERY);
-  const splitRef = useRef<HTMLDivElement>(null);
+  const ordersRef = useRef<HTMLElement>(null);
   const [params] = useSearchParams();
   const returning = useRef(params.get('order') !== null);
-  // Back from an order on a narrow screen: bring the blotter, not the key figures, into view.
+  // Back from an order: bring the blotter, not the summary, into view.
   useEffect(() => {
-    if (!returning.current || !narrow) return;
+    if (!returning.current) return;
     returning.current = false;
-    const root = splitRef.current?.querySelector<HTMLElement>('.split-stack');
+    ordersRef.current?.scrollIntoView({ block: 'start' });
+    if (!narrow) return;
+    const root = ordersRef.current?.querySelector<HTMLElement>('.split-stack');
     const pane = root?.querySelector<HTMLElement>('[data-pane="orders"]');
     if (root && pane) root.scrollTop = pane.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
   }, [narrow]);
@@ -227,10 +232,10 @@ function RunContents({ run }: { run: RunDetail }) {
           active={tab}
           onChange={setTab}
           tabs={[
-            { id: 'metrics', label: 'Metrics' },
-            { id: 'charts', label: 'Account charts' },
+            { id: 'metrics', label: 'All figures' },
+            { id: 'charts', label: 'Equity & position' },
             { id: 'fills', label: 'Fills', count: fmtInt(run.counts.fills) },
-            { id: 'manifest', label: 'Manifest' },
+            { id: 'manifest', label: 'Reproducibility' },
             { id: 'engine', label: 'Engine cross-check' },
           ]}
         >
@@ -249,41 +254,153 @@ function RunContents({ run }: { run: RunDetail }) {
       ),
     },
   ];
-  const kpis = <KpiStrip metrics={run.metrics} />;
+  const m = run.metrics;
+  const markout = m.markouts.length > 0 ? m.markouts[0] : null;
+  const latency = latencyLabel(run.config.execution.order_latency);
+  const next: { to: string; title: string; text: string; primary?: boolean }[] = [
+    { to: paths.bookRun(run.run_id), title: 'Replay this run', text: 'Watch the order book move and see each order appear, wait and fill.', primary: true },
+    { to: '#run-orders', title: 'Inspect an order', text: 'Pick any order below to read its story, step by step.' },
+    { to: paths.riskRun(run.run_id), title: 'Risk & P&L', text: 'Drawdowns, exposure and where the profit or loss came from.' },
+    { to: paths.report(run.run_id), title: 'Report', text: 'A shareable write-up of this result.' },
+    { to: paths.comparePair(run.run_id), title: 'Compare', text: 'Put this result next to another and see what changed.' },
+  ];
 
   return (
     <TimeDigitsContext.Provider value={digits}>
-      <div className="run-body">
-        {narrow ? null : kpis}
-        <div className="run-split" ref={splitRef}>
-          <SplitPane
-            id="forensics.run"
-            panes={narrow ? [{ id: 'kpis', label: 'Key figures', stackHeight: 'auto', content: kpis }, ...panes] : panes}
-          />
+      <header className="hero run-hero">
+        <p className="hero-eyebrow">
+          Result · {strategyName(run.strategy_kind)} on {run.dataset.id.replace(/[-_]+/g, ' ')} data
+        </p>
+        <h1 className="hero-title" title={run.label ?? undefined}>{label || `Run ${run.run_id.slice(0, 8)}`}</h1>
+        <p className="hero-lede run-answer">{pnlSentence(m)}</p>
+        <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+        {detail === 'detailed' ? (
+          <p className="detail-only run-ids">
+            <CopyableHash value={run.run_id} label="run id" />
+            <span className="muted mono">{run.dataset.id} v{run.dataset.version} · latency {latency}</span>
+          </p>
+        ) : null}
+      </header>
+
+      <div className="kpi-row run-kpis" aria-label="Run key figures">
+        <div className="kpi">
+          <span className="kpi-label">Net P&amp;L</span>
+          <span className={`kpi-value ${signClass(m.net_pnl) ?? ''}`}>{fmtPnl(m.net_pnl, 2)}</span>
+          <span className="kpi-sub">profit and loss after fees, quote currency</span>
         </div>
+        <div className="kpi">
+          <span className="kpi-label">Orders filled</span>
+          <span className="kpi-value">{fmtInt(m.orders_filled)}</span>
+          <span className="kpi-sub">of {fmtInt(m.orders_submitted)} sent · {fmtInt(m.fill_count)} fills (trades)</span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-label">Fill rate</span>
+          <span className="kpi-value">{fmtPct(m.fill_ratio_orders)}</span>
+          <span className="kpi-sub">orders that traded at least once</span>
+        </div>
+        <div className="kpi">
+          <span className="kpi-label">Fees</span>
+          <span className="kpi-value">{fmtMoney(m.fees, 2)}</span>
+          <span className="kpi-sub">paid to the exchange; negative is a rebate</span>
+        </div>
+        {detail === 'detailed' ? (
+          <>
+            <div className="kpi detail-only">
+              <span className="kpi-label">Realized P&amp;L</span>
+              <span className={`kpi-value ${signClass(m.realized_pnl) ?? ''}`}>{fmtPnl(m.realized_pnl, 2)}</span>
+              <span className="kpi-sub">before fees</span>
+            </div>
+            <div className="kpi detail-only">
+              <span className="kpi-label"><Term term="markout">Markout</Term> {markout ? `+${fmtDuration(markout.horizon_ns)}` : ''}</span>
+              <span className={`kpi-value ${signClass(markout?.mean_ticks) ?? ''}`}>{fmtTicks(markout ? markout.mean_ticks : null)}</span>
+              <span className="kpi-sub">{markout ? `ticks · ${fmtInt(markout.fills)} measured fills` : 'no horizon recorded'}</span>
+            </div>
+            <div className="kpi detail-only">
+              <span className="kpi-label"><Term term="spread_capture">Spread capture</Term></span>
+              <span className="kpi-value">{fmtTicks(m.spread_capture_ticks)}</span>
+              <span className="kpi-sub">ticks · maker fills</span>
+            </div>
+            <div className="kpi detail-only">
+              <span className="kpi-label"><Term term="drawdown">Max drawdown</Term></span>
+              <span className="kpi-value">{fmtMoney(m.max_drawdown, 2)}</span>
+              <span className="kpi-sub">quote · sampled equity</span>
+            </div>
+          </>
+        ) : null}
       </div>
+
+      <section className="card run-equity" aria-labelledby="run-equity-title">
+        <h2 id="run-equity-title" className="run-section-title">Account value over time</h2>
+        <p className="muted">Net equity (profit and loss so far, after fees) through the simulated session.</p>
+        <EquityChart runId={run.run_id} />
+      </section>
+
+      <section aria-labelledby="run-next-title" className="run-next">
+        <h2 id="run-next-title" className="run-section-title">What next?</h2>
+        <div className="card-grid">
+          {next.map((n) =>
+            n.to.startsWith('#') ? (
+              <a key={n.title} className="card card-link" href={n.to}>
+                <strong>{n.title} →</strong>
+                <span className="muted">{n.text}</span>
+              </a>
+            ) : (
+              <Link key={n.title} className={`card card-link${n.primary ? ' run-next-primary' : ''}`} to={n.to}>
+                <strong>{n.title} →</strong>
+                <span className="muted">{n.text}</span>
+              </Link>
+            ),
+          )}
+        </div>
+      </section>
+
+      <MoreInfo summary="How this was simulated">
+        <p>
+          The strategy ({strategyName(run.strategy_kind)}) was replayed against the{' '}
+          <Link to={paths.dataset(run.dataset.id)}>{run.dataset.id}</Link> order-book data (version {run.dataset.version}),
+          with an order latency (delay) of {latency}. Queue position — how much is ahead of an order at its price — cannot be
+          seen in Level-2 data, so it is estimated by a model; fills are simulated, never sent to an exchange, and do not move
+          the replayed prices.
+        </p>
+        <p>
+          Net P&amp;L is realized + unrealized − fees at the last account sample, in quote currency. It depends on this
+          run&apos;s assumptions and is not comparable across datasets. Identical inputs on the same platform reproduce the
+          same result hash.
+        </p>
+      </MoreInfo>
+
+      <section id="run-orders" ref={ordersRef} className="run-orders" aria-labelledby="run-orders-title">
+        <h2 id="run-orders-title" className="run-section-title">Every order</h2>
+        <p className="muted">Open any order to read what happened to it. The side panel holds every figure, the fills and the reproducibility record.</p>
+        <div className="run-split">
+          <SplitPane id="forensics.run" panes={panes} />
+        </div>
+      </section>
     </TimeDigitsContext.Provider>
   );
 }
 
-function KpiStrip({ metrics: m }: { metrics: Metrics }) {
-  const markout = m.markouts.length > 0 ? m.markouts[0] : null;
+/** The equity line alone, for the summary; the full account charts sit in the details tabs. */
+function EquityChart({ runId }: { runId: string }) {
+  const equity = useAsync((signal) => api.equity(runId, { max_points: EQUITY_POINTS }, { signal }), [runId]);
+  const page = equity.data;
+  const series = useMemo((): ChartSeries[] | null => {
+    if (!page) return null;
+    const points = isBucketed(page)
+      ? lastPerSecond(page.items, (b) => b.last, (b) => b.t1_ns)
+      : lastPerSecond(page.items as EquitySample[], (s) => s.equity, (s) => s.ts);
+    return [{ id: 'equity', label: 'Net equity (quote)', color: cssVar('--accent'), points }];
+  }, [page]);
   return (
-    <div className="stats run-kpis" aria-label="Run key figures">
-      <Stat label={<>Net P&amp;L <span className="unit">quote</span></>} value={<span className={signClass(m.net_pnl)}>{fmtPnl(m.net_pnl, 2)}</span>} hint="simulated" />
-      <Stat label={<>Realized P&amp;L <span className="unit">quote</span></>} value={<span className={signClass(m.realized_pnl)}>{fmtPnl(m.realized_pnl, 2)}</span>} hint="before fees" />
-      <Stat label={<><Term term="fees">Fees</Term> <span className="unit">quote</span></>} value={fmtMoney(m.fees, 2)} hint="negative is a rebate" />
-      <Stat label="Orders submitted" value={fmtInt(m.orders_submitted)} />
-      <Stat label="Simulated fills" value={fmtInt(m.fill_count)} />
-      <Stat label={<Term term="fill_ratio">Order fill ratio</Term>} value={fmtPct(m.fill_ratio_orders)} />
-      <Stat
-        label={<><Term term="markout">Markout</Term> {markout ? `+${fmtDuration(markout.horizon_ns)}` : ''} <span className="unit">ticks</span></>}
-        value={<span className={signClass(markout?.mean_ticks)}>{fmtTicks(markout ? markout.mean_ticks : null)}</span>}
-        hint={markout ? `${fmtInt(markout.fills)} measured fills` : 'no horizon recorded'}
-      />
-      <Stat label={<><Term term="spread_capture">Spread capture</Term> <span className="unit">ticks</span></>} value={fmtTicks(m.spread_capture_ticks)} hint="maker fills" />
-      <Stat label={<><Term term="drawdown">Max drawdown</Term> <span className="unit">quote</span></>} value={fmtMoney(m.max_drawdown, 2)} hint="sampled equity" />
-    </div>
+    <>
+      <LoadState result={equity} label="Loading the account value" />
+      {series && series[0].points.length > 0 ? (
+        <TimeSeriesChart series={series} formatValue={(v) => fmtPnl(v, 2)} ariaLabel="Simulated net equity over time after dataset origin" />
+      ) : page ? (
+        <Empty>No account samples were recorded.</Empty>
+      ) : null}
+      <p className="note run-attrib">{ATTRIBUTION}</p>
+    </>
   );
 }
 
