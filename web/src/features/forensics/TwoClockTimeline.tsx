@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import type { FlightEvent, InstrumentMeta, Side } from "../../api/types";
 import { Badge } from "../../components/ui";
 import { ClockText } from "./evidence";
-import { eventFields, eventTitle } from "./eventFormat";
+import { eventFields, eventTitle, fmtSeconds } from "./eventFormat";
+import { useDetail } from "../../shell/settings";
 import { fmtSince } from "./labels";
 import { TimelineRenderer, buildTimeline } from "./timeline";
 import type { AxisMode, TimelineMarker } from "./timeline";
@@ -47,6 +48,7 @@ export function TwoClockTimeline({
   const dragRef = useRef<Drag | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [width, setWidth] = useState(0);
+  const detailed = useDetail() === "detailed";
   const model = useMemo(() => buildTimeline(events, originNs), [events, originNs]);
 
   useEffect(() => {
@@ -224,20 +226,30 @@ export function TwoClockTimeline({
                 : { left: hover.x + 14, top: hover.y + 14 }
             }
           >
-            <div className="fx-tooltip-head">
-              <span className="mono">#{hover.marker.seq}</span>
-              <Badge kind={hover.marker.event.source}>{hover.marker.event.source}</Badge>
-              <span className="fx-clock-tag" data-clock={hover.marker.event.clock}>
-                {hover.marker.event.clock} clock
-              </span>
-            </div>
+            {detailed ? (
+              <div className="fx-tooltip-head">
+                <span className="mono">#{hover.marker.seq}</span>
+                <Badge kind={hover.marker.event.source}>{hover.marker.event.source}</Badge>
+                <span className="fx-clock-tag" data-clock={hover.marker.event.clock}>
+                  {hover.marker.event.clock} clock
+                </span>
+              </div>
+            ) : null}
             <div className="fx-tooltip-title">{eventTitle(hover.marker.event)}</div>
             <div className="dim">
-              <ClockText ns={hover.marker.event.ts} />{" "}
-              <span className="mono">({fmtSince(hover.marker.event.ts, originNs)} from decision)</span>
+              {detailed ? (
+                <>
+                  <ClockText ns={hover.marker.event.ts} />{" "}
+                  <span className="mono">({fmtSince(hover.marker.event.ts, originNs)} from decision)</span>
+                </>
+              ) : (
+                <span>
+                  at {fmtSeconds(hover.marker.event.ts)} ({fmtSince(hover.marker.event.ts, originNs)} after the decision)
+                </span>
+              )}
             </div>
             <dl className="fx-fields">
-              {eventFields(hover.marker.event, instrument).map(([label, value]) => (
+              {eventFields(hover.marker.event, instrument, detailed).map(([label, value]) => (
                 <div key={label} className="fx-field">
                   <dt>{label}</dt>
                   <dd className="mono">{value}</dd>

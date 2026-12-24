@@ -10,6 +10,8 @@ import { fmtQty } from "../../components/fmt";
 import { Badge, BasisBadge, ClockText } from "../../components/ui";
 import { eventFields, eventTitle } from "./eventFormat";
 import { fmtSince, words } from "./labels";
+import { fmtSeconds } from "./eventFormat";
+import { useDetail } from "../../shell/settings";
 
 type Stage = "decision" | "submission" | "arrival" | "queue" | "outcome" | "response" | "risk" | "recorder";
 
@@ -123,6 +125,7 @@ export function Lifecycle({
   onSelect: (seq: number) => void;
 }) {
   const list = steps(events);
+  const detailed = useDetail() === "detailed";
   if (list.length === 0) return <p className="dim">The tape holds no event for this order.</p>;
   return (
     <ol className="fx-life" aria-label="Order lifecycle">
@@ -153,7 +156,7 @@ export function Lifecycle({
                   {headline(step, instrument)}
                 </button>
                 <span className="fx-life-time">
-                  <ClockText ns={ev.ts} /> <span className="dim">(<span className="mono">{fmtSince(ev.ts, originNs)}</span>
+                  {detailed ? <ClockText ns={ev.ts} /> : <span>{fmtSeconds(ev.ts)}</span>} <span className="dim">(<span className="mono">{fmtSince(ev.ts, originNs)}</span>
                   {lastEv !== ev ? (
                     <>
                       {" "}
