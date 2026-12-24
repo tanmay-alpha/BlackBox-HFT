@@ -1616,7 +1616,7 @@
 
   /* Detailed: the verbatim research banner keeps its full width: build, clock and queue counts
      give way (System status shows all three). */
-  .statusbar:not(.sb-simple) :is(.sb-build, .sb-clock, .sb-worker-queue) {
+  .statusbar:not(.sb-simple, .sb-open) :is(.sb-build, .sb-clock, .sb-worker-queue) {
     display: none;
   }
 }
@@ -1994,6 +1994,11 @@
 
   .statusbar .sb-toggle {
     min-width: var(--h-touch);
+  }
+
+  /* Detailed bar: every segment is a full 44 px target (the bar grows to 44 px). */
+  .statusbar:not(.sb-simple) :is(.sb-seg, .sb-toggle) {
+    min-height: var(--h-touch);
   }
 
   .seg-item,

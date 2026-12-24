@@ -37,6 +37,22 @@ for (const viewport of [
   });
 }
 
+test.describe('touch 390x844, detailed view', () => {
+  test.use({ viewport: { width: 390, height: 844 }, ...TOUCH });
+  for (const route of ROUTES.filter((r) => ['home', 'replay', 'runs'].includes(r.name))) {
+    test(`${route.name}: detailed status bar, closed and open, keeps 44 px targets`, async ({ page, request }) => {
+      await page.addInitScript(() => localStorage.setItem('bb.settings.v2', JSON.stringify({ detail: 'detailed' })));
+      const path = route.path(await demoIds(request));
+      await openSettled(page, path);
+      await expect(page.locator('html')).toHaveAttribute('data-detail', 'detailed');
+      await expectTouchReady(page, path);
+      await page.getByRole('button', { name: 'Status details' }).click();
+      await expect(page.getByTestId('sb-mode')).toBeVisible();
+      await expectTouchReady(page, `${path} (status details open)`);
+    });
+  }
+});
+
 test.describe('touch 768x1024', () => {
   test.use({ viewport: { width: 768, height: 1024 }, ...TOUCH });
   for (const route of ROUTES.filter((r) => ['latency experiment', 'replay', 'risk'].includes(r.name))) {
