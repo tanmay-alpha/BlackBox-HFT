@@ -149,6 +149,37 @@ export function assumptionChips(c: RunConfig): { key: ChipKey; text: string }[] 
   ];
 }
 
+/** A delay in plain words: `1 ms`, `1 ms out / 2 ms back`. */
+export function delayText(l: OrderLatencyConfig): string {
+  switch (l.type) {
+    case 'constant':
+      return l.entry_ns === l.response_ns
+        ? fmtDurationExact(l.entry_ns)
+        : `${fmtDurationExact(l.entry_ns)} out / ${fmtDurationExact(l.response_ns)} back`;
+    case 'jitter':
+      return `${fmtDurationExact(l.entry_ns)} (varies)`;
+    case 'log_normal':
+      return `about ${fmtDurationExact(l.entry.median_ns)} (varies)`;
+    case 'heavy_tail':
+      return `at least ${fmtDurationExact(l.entry.min_ns)}, sometimes much longer`;
+  }
+}
+
+/** Fees in plain words: `2 bp / 4 bp fees`, `maker rebate 0.5 bp, taker 3.5 bp`, `no fees`. */
+export function feesText(c: RunConfig): string {
+  const maker = fractionToBps(c.execution.fees.maker);
+  const taker = fractionToBps(c.execution.fees.taker);
+  if (maker === 0 && taker === 0) return 'no fees';
+  if (maker < 0) return `maker rebate ${-maker} bp, taker ${taker} bp`;
+  return `${maker} bp / ${taker} bp fees`;
+}
+
+/** Two short human chips for a starting-point card: the delay and the fees. */
+export function humanChips(c: RunConfig): string[] {
+  const fees = feesText(c);
+  return [`${delayText(c.execution.order_latency)} delay`, fees.charAt(0).toUpperCase() + fees.slice(1)];
+}
+
 /**
  * Chips for every preset, each marked when it differs from the value most presets share, so the
  * one assumption a variant changes stands out. With fewer than three presets nothing is marked.

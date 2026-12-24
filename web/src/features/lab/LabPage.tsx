@@ -1,16 +1,15 @@
-// Strategy Lab (UI_DESIGN_SPEC.md §11.4): one page in four steps. 1 Choose the experiment
-// (dataset, strategy, a preset as starting point); 2 Configure assumptions (Guided shows the
-// essentials, Advanced every section of `fields.ts`; both edit the same `RunConfig`); 3 Review
-// (validation, what differs from the starting point and why it matters, a size estimate);
-// 4 Run (label, the single submit, the optional counterfactual "Compare with…" scenario B, then
-// links along Job → Results → Replay → Forensics → Risk → Compare). Wide screens keep a sticky
-// summary beside the steps. Submitting enqueues an experiment job (`POST /api/v1/experiments`);
-// the same configuration returns the live job or the stored run instead of a duplicate.
+// Strategy Lab: a guided builder in three steps. 1 Pick a starting point (market data, strategy and
+// a ready-made preset); 2 Adjust (optional: the essentials, or every setting of `fields.ts` under
+// "All settings"; both edit the same `RunConfig`); 3 Run (plain validation, the single submit and,
+// after it, a progress card with the next actions). Wide screens keep a sticky summary that reads
+// the configuration back as a sentence. Method, raw values and the counterfactual "Compare with…"
+// sit behind `MoreInfo`; identifiers show in the detailed level. Submitting enqueues an experiment
+// job (`POST /api/v1/experiments`); the same configuration returns the live job or the stored run.
 
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Check, Layers, ListOrdered, TriangleAlert, Zap } from 'lucide-react';
+import { ArrowRight, Check, KeyRound, Layers, ListOrdered, TriangleAlert, Zap } from 'lucide-react';
 
 import { api } from '../../api/client';
 import { toWire } from '../../api/normalize';
@@ -21,24 +20,28 @@ import { assumptionsLabel, queueModelLabel, STRATEGY_INFO } from '../../componen
 import { fmtBytes, fmtDuration, fmtInt } from '../../components/fmt';
 import { pathLabel } from '../../components/labels';
 import { Tabs } from '../../components/Tabs';
-import { Badge, Empty, ErrorBox, Notice, Pill, Spinner, useAsync } from '../../components/ui';
+import { Badge, Empty, ErrorBox, MoreInfo, Spinner, useAsync } from '../../components/ui';
 import { GatedButton, useAccess } from '../../shell/access';
 import { useAnnounce } from '../../shell/announce';
 import { paths } from '../../shell/paths';
+import { useDetail } from '../../shell/settings';
 import { Workspace } from '../../shell/Workspace';
 import { FieldRow, fieldDomId } from './FieldInput';
 import { ScriptedOrdersEditor } from './ScriptedOrdersEditor';
 import { buildSections, startingConfig } from './fields';
 import type { Field, Section } from './fields';
 import { collectProblems } from './problems';
-import { jobStages, jobView, stepStates } from './progress';
-import type { Job, JobView, StepId } from './progress';
+import { jobStages, jobView } from './progress';
+import type { Job, JobView } from './progress';
 import {
   ROLE_LABEL,
   assumptionChips,
   assumptionRows,
   changeDelta,
   changeValue,
+  delayText,
+  feesText,
+  humanChips,
   presetChips,
   presetShortTitle,
   sizeEstimate,
@@ -64,7 +67,7 @@ interface Submission {
   result: SubmitExperimentResult;
   /** Scenario A of a counterfactual submission. */
   scenarioA: string | null;
-  /** The submitted configuration, serialized: the Run step reports the job only while the form still holds it. */
+  /** The submitted configuration, serialized: the progress card notes when the form has moved on. */
   configKey: string;
 }
 
@@ -72,13 +75,11 @@ const MODE_STORAGE_KEY = 'bb.lab.mode';
 const SCOPE = 'lab';
 const STRATEGY_FIELD = 'strategy.kind.type';
 const TERMINAL: Record<string, true> = { completed: true, failed: true, cancelled: true, expired: true };
-
-const STEPS: readonly { id: StepId; short: string }[] = [
-  { id: 'lab-step-choose', short: 'Choose' },
-  { id: 'lab-step-configure', short: 'Configure' },
-  { id: 'lab-step-review', short: 'Review' },
-  { id: 'lab-step-run', short: 'Run' },
-];
+const STEP_PICK = 'lab-step-pick';
+/** Starting-point cards shown before "Show more" in the simple level. */
+const FIRST_PRESETS = 5;
+const STEP_ADJUST = 'lab-step-adjust';
+const STEP_RUN = 'lab-step-run';
 
 const ROLE_ICON: Record<StrategyRole, typeof Layers> = { maker: Layers, taker: Zap, scripted: ListOrdered };
 
@@ -86,37 +87,37 @@ const MODELED_TITLE =
   'An execution assumption. Results produced under it are estimates of what could have happened, not observations.';
 
 /**
- * Guided mode: the essentials, each with a one-line plain explanation. The fields are the same
- * descriptors as the Advanced form (same ids, getters and setters on the same `RunConfig`); only
- * the explanation is shorter. A field the selected strategy or latency model lacks is left out.
+ * The essentials, each with a one-line plain explanation. The fields are the same descriptors as
+ * "All settings" (same ids, getters and setters on the same `RunConfig`); only the explanation is
+ * shorter. A field the selected strategy or latency model lacks is left out.
  */
 const GUIDED_GROUPS: {
   title: string;
   modeled: boolean;
   fields: Record<string, string>;
-  absent: (c: RunConfig, latencyModel: string) => string;
+  absent: (latencyModel: string) => string;
 }[] = [
   {
     title: 'Order size',
     modeled: false,
     fields: { 'strategy.kind.order_qty': 'How much each order asks to buy or sell.' },
-    absent: () => 'A scripted strategy places a fixed list of orders with their own sizes; edit the list in Advanced \u203a Strategy.',
+    absent: () => 'A scripted strategy places a fixed list of orders with their own sizes; edit the list under All settings \u203a Strategy.',
   },
   {
-    title: 'Latency',
+    title: 'Latency (delay)',
     modeled: true,
     fields: {
-      'execution.order_latency.entry_ns': 'How long an order takes to reach the simulated exchange.',
+      'execution.order_latency.entry_ns': 'How long an order takes to reach the exchange.',
       'execution.order_latency.response_ns': 'How long the exchange\u2019s reply takes to come back.',
     },
-    absent: (_c, model) => `This configuration uses the ${model} latency model; edit its parameters in Advanced \u203a Order latency.`,
+    absent: (model) => `This setup uses a ${model} delay; change it under All settings \u203a Order latency.`,
   },
   {
     title: 'Fees',
     modeled: true,
     fields: {
-      'execution.fees.maker': 'Paid when an order that waited in the book is filled; negative is a rebate.',
-      'execution.fees.taker': 'Paid when an order trades immediately against the book.',
+      'execution.fees.maker': 'Paid when a resting order is filled (an order that traded). Negative means a rebate you receive.',
+      'execution.fees.taker': 'Paid when an order trades straight away against the book.',
     },
     absent: () => '',
   },
@@ -124,7 +125,7 @@ const GUIDED_GROUPS: {
     title: 'Risk limit',
     modeled: false,
     fields: {
-      'risk.max_position': 'The harness rejects any order that could take the absolute position above this, counting working orders.',
+      'risk.max_position': 'The largest position the strategy may hold, counting orders still waiting. Orders beyond it are refused.',
     },
     absent: () => '',
   },
@@ -162,7 +163,7 @@ function StepHead({ n, id, title, lede, aside }: { n: number; id: string; title:
       </span>
       <div className="lab-step-titles">
         <h2 id={`${id}-title`} tabIndex={-1}>
-          <span className="visually-hidden">{`Step ${n} of 4: `}</span>
+          <span className="visually-hidden">{`Step ${n} of 3: `}</span>
           {title}
         </h2>
         <p className="lab-lede">{lede}</p>
@@ -179,12 +180,14 @@ function ChangeList({
   b,
   changes,
   fields,
+  detailed,
 }: {
   caption: string;
   a: string;
   b: string;
   changes: ConfigChange[];
   fields: Map<string, Field<RunConfig>>;
+  detailed: boolean;
 }) {
   return (
     <div className="col">
@@ -197,23 +200,18 @@ function ChangeList({
             <li key={c.path} className="lab-change">
               <div className="lab-change-head">
                 <span className="lab-change-label" title={c.path}>{f ? f.label : pathLabel(c.path)}</span>
-                {c.path.startsWith('execution.') ? (
-                  <Badge kind="modeled" title={MODELED_TITLE}>
-                    modeled
-                  </Badge>
-                ) : null}
                 <span className="lab-change-values">
                   <span className="visually-hidden">{`${a}: `}</span>
-                  <span className="mono">{changeValue(f, c.a, c.path)}</span>
+                  <span className="num">{changeValue(f, c.a, c.path)}</span>
                   <span aria-hidden="true"> {'\u2192'} </span>
                   <span className="visually-hidden">{`, ${b}: `}</span>
-                  <span className="mono lab-change-new">{changeValue(f, c.b, c.path)}</span>
-                  {delta ? <span className="mono lab-change-delta"> ({delta})</span> : null}
+                  <span className="num lab-change-new">{changeValue(f, c.b, c.path)}</span>
+                  {delta ? <span className="num lab-change-delta"> ({delta})</span> : null}
                 </span>
               </div>
               <p className="lab-change-why">
                 {whyItMatters(c.path)}
-                {f ? <span className="lab-change-path dim" title={c.path}> ({pathLabel(c.path)})</span> : null}
+                {detailed ? <span className="lab-change-path mono" title={c.path}> {c.path}</span> : null}
               </p>
             </li>
           );
@@ -223,7 +221,7 @@ function ChangeList({
   );
 }
 
-/** A card's key assumptions as compact chips; one a variant changes is marked in text, not colour only. */
+/** Detailed level: a card's raw assumptions; one a variant changes is marked in text, not colour only. */
 function ChipList({ id, chips }: { id: string; chips: Chip[] }) {
   if (chips.length === 0) return null;
   return (
@@ -245,84 +243,111 @@ function ChipList({ id, chips }: { id: string; chips: Chip[] }) {
   );
 }
 
-const STAGE_WORD = { done: 'done', current: 'current', todo: 'not yet', error: 'ended', skipped: 'did not start' } as const;
-
-/** After a submission: Queued → Running → Completed with honest wording, and the job's page. */
-function JobProgress({ view }: { view: JobView }) {
-  const stages = jobStages(view);
-  const job = view.job;
+/** Simple level: two plain chips (delay, fees). */
+function HumanChips({ id, config }: { id: string; config: RunConfig }) {
   return (
-    <div className="lab-job">
+    <span className="lab-chips" id={id}>
+      <span className="visually-hidden">Key settings: </span>
+      {humanChips(config).map((t) => (
+        <span key={t} className="lab-chip">
+          {t}
+          <span className="visually-hidden">;</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const STAGE_WORD = { done: 'done', current: 'now', todo: 'not yet', error: 'ended', skipped: 'did not start' } as const;
+const STAGE_NAME: Record<string, string> = { Completed: 'Done' };
+
+/** After a submission: queued → running → done in plain words, then the next actions. */
+function ProgressCard({ submission, view, stale, detailed }: { submission: Submission; view: JobView; stale: boolean; detailed: boolean }) {
+  const stages = jobStages(view);
+  const job: Job | null = view.job;
+  const runId = submission.result.experiment.run_id;
+  const ready = view.ready;
+  const failed = view.phase === 'failed' || view.phase === 'none';
+  const scenarioA = submission.scenarioA;
+  const est = submission.result.experiment.estimate;
+  return (
+    <section className={`lab-progress lab-progress-${view.phase}`} aria-label="Job and results" data-testid="lab-progress">
       {stages.length > 0 ? (
         <ol className="lab-job-stages" aria-label="Job progress">
           {stages.map((s) => (
             <li key={s.label} className={`lab-stage lab-stage-${s.state}`} aria-current={s.state === 'current' ? 'step' : undefined}>
               <span className="lab-stage-mark" aria-hidden="true">
-                {s.state === 'done' ? <Check size={12} /> : s.state === 'error' ? <TriangleAlert size={12} /> : null}
+                {s.state === 'done' ? <Check size={14} strokeWidth={3} /> : s.state === 'error' ? <TriangleAlert size={14} /> : null}
               </span>
-              <span>{s.label}</span>
+              <span>{STAGE_NAME[s.label] ?? s.label}</span>
               <span className="visually-hidden">{`: ${STAGE_WORD[s.state]}`}</span>
             </li>
           ))}
         </ol>
       ) : null}
-      <p className="lab-lede" role="status" data-testid="lab-job-status">
+      <p className="lab-progress-text" role="status" data-testid="lab-job-status">
         <strong className="lab-job-headline">{view.headline}.</strong> {view.detail}
       </p>
-      {job ? (
-        <p className="lab-lede">
-          <Link to={paths.job(job.id)} className="lab-job-link" data-testid="lab-next-job">
-            Job <span className="mono">{job.id}</span>
-          </Link>{' '}
-          <Pill tone={job.state === 'completed' ? 'ok' : view.phase === 'failed' ? 'error' : 'info'}>{job.state}</Pill>{' '}
-          {TERMINAL[job.state] ? 'its page keeps the timings and any error.' : 'its page shows progress and can cancel it.'}
+      {stale ? <p className="lab-lede muted">You have changed the form since; this card is about the setup you submitted.</p> : null}
+      {ready ? (
+        <div className="lab-progress-actions">
+          <Link to={paths.report(runId)} className="btn btn-primary cta lab-cta" data-testid="lab-next-report">
+            See results <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+          <Link to={paths.bookRun(runId)} className="btn cta-secondary lab-cta" data-testid="lab-next-replay">
+            Replay it
+          </Link>
+          <Link
+            to={paths.comparePair(scenarioA ?? runId, scenarioA ? runId : undefined)}
+            className="btn cta-secondary lab-cta"
+            data-testid="lab-next-compare"
+          >
+            {scenarioA ? 'Compare with scenario A' : 'Compare with baseline'}
+          </Link>
+        </div>
+      ) : (
+        <p className="lab-lede muted">
+          {failed ? 'No results were produced. Check the job page for the reason.' : 'Results open here as soon as the run is done. You can leave this page; the job keeps going.'}
+        </p>
+      )}
+      <p className="lab-progress-more">
+        {job ? (
+          <Link to={paths.job(job.id)} data-testid="lab-next-job">
+            {TERMINAL[job.state] ? 'Job details' : 'Follow the job'}
+            {detailed ? <span className="mono"> {job.id}</span> : null}
+          </Link>
+        ) : null}
+        {ready ? (
+          <>
+            <Link to={paths.run(runId)} data-testid="lab-next-forensics">
+              Order by order
+            </Link>
+            <Link to={paths.riskRun(runId)} data-testid="lab-next-risk">
+              Risk and P&amp;L (profit and loss)
+            </Link>
+          </>
+        ) : null}
+      </p>
+      {detailed ? (
+        <p className="lab-lede muted">
+          Run id <span className="mono">{runId}</span>.
+          {est ? (
+            <>
+              {' '}
+              Server estimate: <span className="num">{fmtInt(est.ticks)}</span> evaluations, at most{' '}
+              <span className="num">{fmtInt(est.tape_events_upper)}</span> tape events (<span className="num">{fmtBytes(est.output_bytes_upper)}</span>).
+            </>
+          ) : null}
         </p>
       ) : null}
-    </div>
-  );
-}
-
-/** Report → Replay → Forensics → Risk → Compare for the submitted run; links once it exists. */
-function RunLinks({ submission, view }: { submission: Submission | null; view: JobView | null }) {
-  const runId = submission?.result.experiment.run_id ?? null;
-  const ready = view?.ready === true;
-  const pending = view === null ? null : view.phase === 'failed' || view.phase === 'none' ? 'not available: no run was produced' : 'opens when the job completes';
-  const items: { key: string; label: string; what: string; to: string | null }[] = [
-    { key: 'report', label: 'Report', what: 'measured outcomes and the reproducibility manifest', to: runId ? paths.report(runId) : null },
-    { key: 'replay', label: 'Replay', what: 'the order book with the simulated orders on it', to: runId ? paths.bookRun(runId) : null },
-    { key: 'forensics', label: 'Forensics', what: 'the order blotter; each order explains its fill or non-fill', to: runId ? paths.run(runId) : null },
-    { key: 'risk', label: 'Risk', what: 'P&L, inventory and drawdown over the run', to: runId ? paths.riskRun(runId) : null },
-    {
-      key: 'compare',
-      label: 'Compare',
-      what: submission?.scenarioA ? `scenario A (${submission.scenarioA}) against this run` : 'this run against another, decision by decision',
-      to: runId ? paths.comparePair(submission?.scenarioA ?? runId, submission?.scenarioA ? runId : undefined) : null,
-    },
-  ];
-  return (
-    <ul className="lab-links" aria-label="Views of the run">
-      {items.map((it) => (
-        <li key={it.key} className="lab-link-item">
-          {ready && it.to ? (
-            <Link to={it.to} className="btn lab-link" data-testid={`lab-next-${it.key}`}>
-              {it.label}
-            </Link>
-          ) : (
-            <span className="lab-link lab-link-off">{it.label}</span>
-          )}
-          <span className="lab-link-what">
-            {it.what}
-            {pending !== null && !ready ? <span className="lab-next-pending"> ({pending})</span> : null}
-          </span>
-        </li>
-      ))}
-    </ul>
+    </section>
   );
 }
 
 export default function LabPage() {
   const announce = useAnnounce();
   const access = useAccess();
+  const detailed = useDetail() === 'detailed';
   const [searchParams, setSearchParams] = useSearchParams();
   const datasetParam = searchParams.get('dataset');
   const fromParam = searchParams.get('from');
@@ -346,6 +371,7 @@ export default function LabPage() {
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [activeSection, setActiveSection] = useState('strategy');
+  const [showAllPresets, setShowAllPresets] = useState(false);
   const [mode, setModeState] = useState<FormMode>(() =>
     window.localStorage.getItem(MODE_STORAGE_KEY) === 'advanced' ? 'advanced' : 'guided',
   );
@@ -355,7 +381,7 @@ export default function LabPage() {
   };
   // A field to focus once the form shows it; a fresh object per request re-runs the effect.
   const [focusRequest, setFocusRequest] = useState<{ fieldId: string } | null>(null);
-  const resultRef = useRef<HTMLHeadingElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const presets = useAsync<Preset[]>(
     (signal) => (datasetId ? api.presets(datasetId, { signal }) : Promise.resolve([])),
@@ -392,7 +418,7 @@ export default function LabPage() {
   );
   const fieldsById = useMemo(() => new Map(sections.flatMap((s) => s.fields.map((f) => [f.id, f] as const))), [sections]);
   const sectionOf = useMemo(() => new Map(sections.flatMap((s) => s.fields.map((f) => [f.id, s.id] as const))), [sections]);
-  // The strategy kind is chosen in step 1; the Advanced Strategy tab holds its parameters.
+  // The strategy kind is chosen in step 1; the All settings Strategy tab holds its parameters.
   const advancedSections: Section[] = useMemo(
     () => sections.map((s) => (s.id === 'strategy' ? { ...s, fields: s.fields.filter((f) => f.id !== STRATEGY_FIELD) } : s)),
     [sections],
@@ -417,7 +443,7 @@ export default function LabPage() {
   );
   const baseRun = baseRunDetail.data?.run_id === baseRunId ? baseRunDetail.data : null;
   const changesVsA = useMemo(() => (config && baseRun ? diffConfigs(baseRun.config, config) : []), [config, baseRun]);
-  // With no preset loaded, the review compares against the starting values of the dataset.
+  // With no preset loaded, the changes are counted against the starting values of the dataset.
   const startConfig = useMemo(() => (datasetId ? startingConfig(datasetId, instrument) : null), [datasetId, instrument]);
   const reference = origin.type !== 'defaults' ? origin.loaded : startConfig;
   const originChanges = useMemo(() => (config && reference ? diffConfigs(reference, config) : []), [config, reference]);
@@ -457,38 +483,7 @@ export default function LabPage() {
     el?.focus({ preventScroll: true });
   }, [focusRequest]);
 
-  // The step in view, for the step bar: the last step whose top has passed the upper third of
-  // the scroll area (the last step once the area is scrolled to its end).
-  const [currentStep, setCurrentStep] = useState<StepId>('lab-step-choose');
-  const hasConfig = config !== null;
-  useEffect(() => {
-    if (!hasConfig) return;
-    const first = document.getElementById(STEPS[0].id);
-    const scroller = first?.closest<HTMLElement>('.ws-body-scroll');
-    if (!scroller) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const top = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
-      let id: StepId = STEPS[0].id;
-      if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) id = STEPS[STEPS.length - 1].id;
-      else for (const s of STEPS) if ((document.getElementById(s.id)?.getBoundingClientRect().top ?? Infinity) <= top) id = s.id;
-      setCurrentStep(id);
-    };
-    const onScroll = () => {
-      if (frame === 0) frame = window.requestAnimationFrame(update);
-    };
-    update();
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-    return () => {
-      scroller.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
-      window.cancelAnimationFrame(frame);
-    };
-  }, [hasConfig]);
-
-  /** Shows a field (Advanced and its section unless Guided or step 1 has it) and focuses it. */
+  /** Shows a field (All settings and its section unless the essentials or step 1 have it) and focuses it. */
   const focusField = (fieldId: string) => {
     const guided = GUIDED_GROUPS.some((g) => fieldId in g.fields);
     if (fieldId !== STRATEGY_FIELD && !(mode === 'guided' && guided)) {
@@ -534,11 +529,11 @@ export default function LabPage() {
 
   const problemCount = problems?.count ?? 0;
   const blocked = problemCount > 0;
-  /** Jump to the first problem: its field when it has one, else the Review step's list. */
+  /** Jump to the first problem: its field when it has one, else the Run step's list. */
   const jumpToProblem = () => {
     const first = fieldProblems[0];
     if (first) focusField(first.fieldId);
-    else scrollToStep('lab-step-review');
+    else scrollToStep(STEP_RUN);
   };
 
   /** What the submission returned, in words (UI_DESIGN_SPEC §11.4: idempotence reported honestly). */
@@ -565,7 +560,7 @@ export default function LabPage() {
       announce(outcomeText(result));
       if (how === 'scenario_b' && runId === baseRunId) {
         setSubmitNote(
-          `This configuration is the same experiment as scenario A (run ${runId}): identical inputs give an identical run. Change at least one assumption to get a scenario B.`,
+          `This setup is the same experiment as scenario A (run ${runId}): identical inputs give an identical run. Change at least one setting to get a scenario B.`,
         );
       } else {
         setSubmission({ result, scenarioA: how === 'scenario_b' ? baseRunId : null, configKey: JSON.stringify(config) });
@@ -601,76 +596,47 @@ export default function LabPage() {
   const loadingInitial = (datasets.loading && !datasets.data) || fromLoading || (config === null && !datasets.error) || presetsPending;
   const noDatasets = datasets.data !== null && datasets.data !== undefined && datasets.data.length === 0;
   const ready = config !== null && datasets.data;
-  const notReady = !ready ? 'Loading\u2026' : blocked ? 'Fix the invalid configuration first (step 3 lists it).' : submitting !== null ? 'Submitting\u2026' : null;
+  const notReady = !ready ? 'Loading\u2026' : blocked ? 'Fix the problems listed above first.' : submitting !== null ? 'Submitting\u2026' : null;
 
   const view = submission ? jobView(submission.result, job) : null;
-  // The Run step reports the job only while the form still holds the submitted configuration.
-  const steps = stepStates({
-    origin: origin.type,
-    edits: originChanges.length,
-    problems: problemCount,
-    submitted: view && submission?.configKey === JSON.stringify(config) ? view.phase : null,
-  });
-
-  const toolbar = (
-    <nav className="lab-stepper" aria-label="Lab steps">
-      <ol>
-        {STEPS.map((s, i) => {
-          const st = steps[s.id];
-          return (
-            <li key={s.id}>
-              <button
-                type="button"
-                className={`lab-stepper-btn lab-stepper-${st.state}`}
-                aria-current={ready && currentStep === s.id ? 'step' : undefined}
-                onClick={() => scrollToStep(s.id)}
-                disabled={!ready}
-              >
-                <span className="lab-stepper-num" aria-hidden="true">
-                  {!ready ? i + 1 : st.state === 'done' ? <Check size={12} strokeWidth={3} /> : st.state === 'error' ? <TriangleAlert size={12} /> : i + 1}
-                </span>
-                <span>{s.short}</span>
-                {ready ? <span className="lab-stepper-status">{st.status}</span> : null}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {ready && blocked ? (
-        <button type="button" className="lab-fix" onClick={jumpToProblem} data-testid="lab-fix" title="Go to the first problem">
-          <TriangleAlert size={14} aria-hidden="true" />
-          <span>
-            Fix {problemCount} problem{problemCount === 1 ? '' : 's'}
-          </span>
-        </button>
-      ) : null}
-    </nav>
-  );
 
   const active = advancedSections.find((s) => s.id === activeSection) ?? advancedSections[0] ?? null;
   const latencyModel = changeValue(fieldsById.get('execution.order_latency.type'), JSON.stringify(config?.execution.order_latency.type ?? null));
   const strategyField = fieldsById.get(STRATEGY_FIELD);
   const synthetic = dataset?.kind === 'synthetic';
-  const startName = origin.type === 'preset' ? `preset \u201c${origin.title}\u201d` : origin.type === 'run' ? `run ${origin.runId}` : 'starting values';
-  const presetList = presets.data ?? [];
+  const startName =
+    origin.type === 'preset'
+      ? `starting point \u201c${presetShortTitle(origin.title, origin.loaded.strategy.kind.type)}\u201d`
+      : origin.type === 'run'
+        ? `run ${origin.runId}`
+        : 'cautious defaults';
+  const allPresets = presets.data ?? [];
+  // A few cards at first (plus the selected one); the rest one click away.
+  const presetList =
+    showAllPresets || detailed
+      ? allPresets
+      : allPresets.filter((p, i) => i < FIRST_PRESETS || (origin.type === 'preset' && origin.id === p.id));
+  const hiddenPresets = allPresets.length - presetList.length;
   const chips = useMemo(() => presetChips((presets.data ?? []).map((p) => p.config)), [presets.data]);
   const startChips = startConfig ? assumptionChips(startConfig).map((c) => ({ ...c, differs: false })) : [];
+  const canRun = access.hasScope('run');
+  const showKeyBanner = !access.loading && !canRun;
 
   // ----- step 1 --------------------------------------------------------------------------------
 
   const presetName = `${uid}-preset`;
-  const stepChoose = config ? (
-    <section className="lab-step" id="lab-step-choose" aria-labelledby="lab-step-choose-title">
+  const stepPick = config ? (
+    <section className="lab-step" id={STEP_PICK} aria-labelledby={`${STEP_PICK}-title`}>
       <StepHead
         n={1}
-        id="lab-step-choose"
-        title="Choose the experiment"
-        lede="Pick the market data to replay and a starting point. A preset is a complete, valid configuration that asks one question; you can change any of it in step 2."
+        id={STEP_PICK}
+        title="Pick a starting point"
+        lede="Each starting point is a complete, ready-to-run setup that asks one question. You can change any of it in step 2."
       />
-      <div className="lab-fields">
+      <div className="lab-pick-fields">
         <div className="field">
           <label className="field-label" htmlFor="lab-dataset">
-            Dataset
+            Market data
           </label>
           <div className="field-control">
             <select id="lab-dataset" value={datasetId ?? ''} onChange={(e) => changeDataset(e.target.value)}>
@@ -678,7 +644,9 @@ export default function LabPage() {
               {dataset === null && datasetId !== null ? <option value={datasetId}>{datasetId} (not installed)</option> : null}
               {(datasets.data ?? []).map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.title} ({d.id}){d.kind === 'synthetic' ? ' \u2014 synthetic' : ''}
+                  {d.title}
+                  {detailed ? ` (${d.id})` : ''}
+                  {d.kind === 'synthetic' ? ' \u2014 synthetic' : ''}
                 </option>
               ))}
             </select>
@@ -686,21 +654,15 @@ export default function LabPage() {
           <span className="field-help">
             {dataset ? (
               <>
-                {synthetic ? (
-                  <Badge kind="warn">synthetic {'\u2014'} generated, not market data</Badge>
-                ) : (
-                  <Badge kind="observed">recorded market data</Badge>
-                )}{' '}
-                {dataset.current_version ? (
+                {synthetic ? 'Generated data that behaves like a market, not a real one. ' : 'Recorded from a real market. '}
+                {detailed && dataset.current_version ? (
                   <>
                     v{dataset.current_version.version}, tick <span className="mono">{dataset.current_version.instrument.tick_size}</span>, lot{' '}
                     <span className="mono">{dataset.current_version.instrument.lot_size}</span>.{' '}
                   </>
-                ) : (
-                  'No current version. '
-                )}
+                ) : null}
                 <Link to={paths.bookDataset(dataset.id)} className="lab-ds-link">
-                  Open in Order Book Replay
+                  See it in the order book
                 </Link>
               </>
             ) : (
@@ -714,9 +676,9 @@ export default function LabPage() {
       <fieldset className="lab-presets">
         <legend className="lab-group-title">Starting point</legend>
         {presets.error ? <ErrorBox error={presets.error} onRetry={presets.reload} /> : null}
-        {presets.loading ? <Spinner label="Loading presets" /> : null}
+        {presets.loading ? <Spinner label="Loading starting points" /> : null}
         <div className="lab-cards">
-          {presetList.map((p, i) => {
+          {presetList.map((p) => {
             const checked = origin.type === 'preset' && origin.id === p.id;
             const t = `${uid}-p-${p.id}`;
             const kind = p.config.strategy.kind.type;
@@ -724,7 +686,7 @@ export default function LabPage() {
             const Icon = role ? ROLE_ICON[role] : null;
             return (
               <div key={p.id} className={checked ? 'lab-preset lab-preset-on' : 'lab-preset'} data-role={role ?? undefined}>
-                <label className="lab-card" title={p.title}>
+                <label className="lab-card" title={detailed ? p.title : undefined}>
                   <span className="lab-card-top">
                     <input
                       type="radio"
@@ -738,7 +700,11 @@ export default function LabPage() {
                     <span className="lab-card-title" id={`${t}-t`}>
                       {presetShortTitle(p.title, kind)}
                     </span>
-                    {checked ? <span className="lab-card-state">loaded</span> : null}
+                    {checked ? (
+                      <span className="lab-card-state">
+                        <Check size={14} strokeWidth={3} aria-hidden="true" /> Selected
+                      </span>
+                    ) : null}
                   </span>
                   <span className="lab-card-kind" id={`${t}-k`}>
                     {Icon ? <Icon size={14} aria-hidden="true" /> : null}
@@ -746,15 +712,16 @@ export default function LabPage() {
                     {role ? <span className="lab-card-role">{ROLE_LABEL[role]}</span> : null}
                   </span>
                   <span className="lab-card-q" id={`${t}-q`}>
-                    <span className="lab-card-q-tag">Question</span> {p.demonstrates}
+                    {p.demonstrates}
                   </span>
-                  <ChipList id={`${t}-a`} chips={chips[i] ?? []} />
+                  {detailed ? <ChipList id={`${t}-a`} chips={chips[allPresets.indexOf(p)] ?? []} /> : <HumanChips id={`${t}-a`} config={p.config} />}
                 </label>
-                <details className="lab-card-more">
-                  <summary>Details</summary>
-                  <p className="lab-lede">{p.description}</p>
-                  <p className="mono small wrap-anywhere">{assumptionsLabel(p.config)}</p>
-                </details>
+                {detailed ? (
+                  <div className="lab-card-more">
+                    <p className="lab-lede">{p.description}</p>
+                    <p className="mono small wrap-anywhere">{assumptionsLabel(p.config)}</p>
+                  </div>
+                ) : null}
               </div>
             );
           })}
@@ -771,15 +738,21 @@ export default function LabPage() {
                   aria-describedby={`${uid}-def-d ${uid}-def-a`}
                 />
                 <span className="lab-card-title" id={`${uid}-def-t`}>
-                  Starting values
+                  Cautious defaults
                 </span>
-                {origin.type === 'defaults' ? <span className="lab-card-state">loaded</span> : null}
+                {origin.type === 'defaults' ? (
+                  <span className="lab-card-state">
+                    <Check size={14} strokeWidth={3} aria-hidden="true" /> Selected
+                  </span>
+                ) : null}
               </span>
-              <span className="lab-card-kind">any strategy {'\u00b7'} not a preset</span>
+              <span className="lab-card-kind">Any strategy</span>
               <span className="lab-card-q" id={`${uid}-def-d`}>
-                Smallest valid sizes for the instrument and the most conservative execution assumptions.
+                The smallest valid order sizes and the most cautious assumptions. A blank slate to build on.
               </span>
-              <ChipList id={`${uid}-def-a`} chips={startChips} />
+              {startConfig ? (
+                detailed ? <ChipList id={`${uid}-def-a`} chips={startChips} /> : <HumanChips id={`${uid}-def-a`} config={startConfig} />
+              ) : null}
             </label>
           </div>
           {origin.type === 'run' ? (
@@ -788,17 +761,24 @@ export default function LabPage() {
                 <span className="lab-card-top">
                   <input type="radio" name={presetName} value={origin.runId} checked readOnly aria-labelledby={`${uid}-run-t`} />
                   <span className="lab-card-title" id={`${uid}-run-t`}>
-                    Run <span className="mono">{origin.runId}</span>
+                    An earlier run{detailed ? <span className="mono"> {origin.runId}</span> : null}
                   </span>
-                  <span className="lab-card-state">loaded</span>
+                  <span className="lab-card-state">
+                    <Check size={14} strokeWidth={3} aria-hidden="true" /> Selected
+                  </span>
                 </span>
-                <span className="lab-card-q">The configuration of an earlier run, to change and run again.</span>
+                <span className="lab-card-q">The setup of a run you opened, ready to change and run again.</span>
               </label>
             </div>
           ) : null}
         </div>
+        {hiddenPresets > 0 ? (
+          <button type="button" className="btn-link lab-more-presets" onClick={() => setShowAllPresets(true)}>
+            Show {hiddenPresets} more starting point{hiddenPresets === 1 ? '' : 's'}
+          </button>
+        ) : null}
         {presets.data && presets.data.length === 0 ? (
-          <p className="lab-lede">The server offers no presets for this dataset; start from the starting values and edit as needed.</p>
+          <p className="lab-lede">There are no ready-made starting points for this market data; start from the cautious defaults.</p>
         ) : null}
       </fieldset>
     </section>
@@ -813,12 +793,12 @@ export default function LabPage() {
           const f = fieldsById.get(id);
           return f ? [{ ...f, help }] : [];
         });
-        const absent = rows.length === 0 ? g.absent(config, latencyModel) : '';
+        const absent = rows.length === 0 ? g.absent(latencyModel) : '';
         return (
           <fieldset key={g.title} className="lab-group">
             <legend className="lab-group-title">
               <span>{g.title}</span>
-              {g.modeled ? (
+              {g.modeled && detailed ? (
                 <Badge kind="modeled" title={MODELED_TITLE}>
                   modeled
                 </Badge>
@@ -836,25 +816,25 @@ export default function LabPage() {
     </div>
   ) : null;
 
-  const stepConfigure =
+  const stepAdjust =
     config && active ? (
-      <section className="lab-step" id="lab-step-configure" aria-labelledby="lab-step-configure-title">
+      <section className="lab-step" id={STEP_ADJUST} aria-labelledby={`${STEP_ADJUST}-title`}>
         <StepHead
           n={2}
-          id="lab-step-configure"
-          title="Configure assumptions"
+          id={STEP_ADJUST}
+          title="Adjust (optional)"
           lede={
             mode === 'guided'
-              ? 'The settings that most change a result. Everything else keeps its current value; Advanced shows every setting of the same configuration.'
-              : 'Every setting of the run configuration, by section. Guided shows the same values.'
+              ? 'The few settings that change a result the most. Skip this step to run the starting point as it is.'
+              : 'Every setting, by section. The essentials show the same values.'
           }
           aside={
             <div className="lab-mode" role="group" aria-label="Form mode">
               <button type="button" aria-pressed={mode === 'guided'} onClick={() => setMode('guided')}>
-                Guided
+                Essentials
               </button>
               <button type="button" aria-pressed={mode === 'advanced'} onClick={() => setMode('advanced')}>
-                Advanced
+                All settings
               </button>
             </div>
           }
@@ -869,13 +849,13 @@ export default function LabPage() {
             onChange={setActiveSection}
             tabs={advancedSections.map((s) => {
               const n = invalidBySection.get(s.id) ?? 0;
-              return { id: s.id, label: s.title, count: n > 0 ? `${n} invalid` : undefined };
+              return { id: s.id, label: s.title, count: n > 0 ? `${n} to fix` : undefined };
             })}
           >
             <fieldset className="lab-group">
               <legend className="lab-group-title">
                 <span>{active.title}</span>
-                {active.modeled ? (
+                {active.modeled && detailed ? (
                   <Badge kind="modeled" title={MODELED_TITLE}>
                     modeled
                   </Badge>
@@ -906,40 +886,32 @@ export default function LabPage() {
 
   // ----- step 3 --------------------------------------------------------------------------------
 
-  const referenceName = origin.type === 'preset' ? 'Preset' : origin.type === 'run' ? `Run ${origin.runId}` : 'Starting values';
-  const stepReview = config ? (
-    <section className="lab-step" id="lab-step-review" aria-labelledby="lab-step-review-title">
-      <StepHead
-        n={3}
-        id="lab-step-review"
-        title="Review changes"
-        lede="Check what this experiment changes and that the configuration is valid. The browser applies the server's rules; the server checks again on submission."
-      />
-      <section className="lab-block" aria-label="Validation">
-        <h3 className="lab-group-title">Validation</h3>
+  const referenceName = origin.type === 'preset' ? 'Starting point' : origin.type === 'run' ? `Run ${origin.runId}` : 'Cautious defaults';
+  const stepRun = config ? (
+    <section className="lab-step" id={STEP_RUN} aria-labelledby={`${STEP_RUN}-title`}>
+      <StepHead n={3} id={STEP_RUN} title="Run" lede="Send the setup to the simulator. It replays the market and works out which orders would have traded." />
+
+      <div className="lab-check" role="region" aria-label="Validation">
         {blocked ? (
-          <div className="error-box" role="alert">
-            <div className="error-box-head">
-              <Badge kind="error">invalid configuration</Badge>
-              <span>
-                {problemCount} problem{problemCount === 1 ? '' : 's'} to fix before this can run
-              </span>
-            </div>
+          <div className="lab-problems-box" role="alert">
+            <p className="lab-problems-head">
+              <TriangleAlert size={16} aria-hidden="true" />
+              {problemCount === 1 ? 'One thing to fix before running:' : `${problemCount} things to fix before running:`}
+            </p>
             <ul className="lab-problems">
               {fieldProblems.map((p) => (
                 <li key={`f-${p.fieldId}`}>
                   <button type="button" className="btn-link" onClick={() => focusField(p.fieldId)}>
                     {p.text}
                   </button>
-                  {problems?.rawByField.has(p.fieldId) ? (
-                    <details className="lab-problem-raw">
-                      <summary>Server rule</summary>
+                  {detailed && problems?.rawByField.has(p.fieldId) ? (
+                    <span className="lab-problem-raw">
                       {problems.rawByField.get(p.fieldId)?.map((t) => (
-                        <p key={t} className="mono">
+                        <span key={t} className="mono">
                           {t}
-                        </p>
+                        </span>
                       ))}
-                    </details>
+                    </span>
                   ) : null}
                 </li>
               ))}
@@ -949,110 +921,28 @@ export default function LabPage() {
             </ul>
           </div>
         ) : (
-          <div className="row">
-            <Pill tone="ok">valid</Pill>
-            <span className="lab-lede">No errors. The server re-validates on submission.</span>
-          </div>
+          <p className="lab-ready">
+            <Check size={16} strokeWidth={3} aria-hidden="true" /> Ready to run.
+            <span className="muted">
+              {' '}
+              {originChanges.length === 0
+                ? `Unchanged from the ${startName}.`
+                : `${originChanges.length} setting${originChanges.length === 1 ? '' : 's'} changed from the ${startName}.`}
+            </span>
+          </p>
         )}
         {advisories.length > 0 ? (
-          <div className="notice" role="note">
-            <span className="notice-tag">check</span>
-            <div>
-              {blocked ? 'Also worth checking:' : 'The configuration is valid, but:'}
-              <ul>
-                {advisories.map((a, i) => (
-                  <li key={i}>{a}</li>
-                ))}
-              </ul>
-            </div>
+          <div className="lab-advice" role="note">
+            <p className="lab-advice-head">Worth checking</p>
+            <ul>
+              {advisories.map((a, i) => (
+                <li key={i}>{a}</li>
+              ))}
+            </ul>
           </div>
         ) : null}
-      </section>
+      </div>
 
-      <section className="lab-block" aria-label="Changed vs preset">
-        <h3 className="lab-group-title">
-          {origin.type === 'preset' ? 'Changed vs preset' : origin.type === 'run' ? `Changed vs run ${origin.runId}` : 'Changed vs starting values'}
-        </h3>
-        {originChanges.length === 0 ? (
-          <p className="lab-lede">
-            No setting differs from the {startName}.{origin.type === 'preset' ? ' Running it as is reproduces the preset.' : ''}
-          </p>
-        ) : (
-          <ChangeList
-            caption={`${originChanges.length} setting${originChanges.length === 1 ? ' differs' : 's differ'} from the ${startName}.`}
-            a={referenceName}
-            b="This experiment"
-            changes={originChanges}
-            fields={fieldsById}
-          />
-        )}
-      </section>
-
-      <section className="lab-block" aria-label="Modeling assumptions">
-        <h3 className="lab-group-title">
-          <span>Modeling assumptions</span>
-          <Badge kind="modeled" title={MODELED_TITLE}>
-            modeled
-          </Badge>
-        </h3>
-        <p className="lab-lede">
-          How the simulator turns the strategy&apos;s orders into fills and costs. They are assumptions, not observations: every fill and fee
-          in the results is an estimate under them.
-        </p>
-        <dl className="lab-assume">
-          {assumptionRows(config, reference).map((r) => (
-            <div key={r.key} className="lab-assume-row">
-              <dt>
-                {r.label}
-                {r.changed ? (
-                  <>
-                    {' '}
-                    <Badge kind="neutral" title={`Differs from the ${startName}`}>
-                      changed
-                    </Badge>
-                  </>
-                ) : null}
-              </dt>
-              <dd>
-                <span className={r.key === 'queue' || r.key === 'fill' ? 'lab-assume-value' : 'mono'}>{r.value}</span>
-                <span className="lab-assume-help">{r.help}</span>
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section className="lab-block" aria-label="Size estimate">
-        <h3 className="lab-group-title">
-          <span>Size estimate</span>
-          <Badge kind="derived" title="Arithmetic over the dataset span and the evaluation interval; not a measurement.">
-            derived
-          </Badge>
-        </h3>
-        {estimate ? (
-          <p className="lab-lede">
-            About <span className="mono">{fmtInt(estimate.ticks)}</span> strategy evaluations, one every{' '}
-            <span className="mono">{fmtDuration(config.strategy.interval_ns)}</span> across{' '}
-            <span className="mono">{fmtDuration(estimate.spanNs)}</span> of data; the engine replays{' '}
-            <span className="mono">{fmtInt(estimate.rows)}</span> recorded rows. The server returns its own estimate with the job.
-          </p>
-        ) : (
-          <p className="lab-lede">Not available: the dataset has no current version or the interval is invalid.</p>
-        )}
-      </section>
-    </section>
-  ) : null;
-
-  // ----- step 4 --------------------------------------------------------------------------------
-
-  const est = submission?.result.experiment.estimate;
-  const stepRun = config ? (
-    <section className="lab-step" id="lab-step-run" aria-labelledby="lab-step-run-title">
-      <StepHead n={4} id="lab-step-run" title="Run" lede="Name the run if you like, then submit it to the simulation queue." />
-      <Notice tag="simulated">
-        Results are simulated on a replay of the selected dataset: orders never reach an exchange and the simulation has no market impact.
-        {synthetic ? ' This dataset is synthetic, not market data.' : ''}
-      </Notice>
       <form
         className="lab-run"
         noValidate
@@ -1066,29 +956,26 @@ export default function LabPage() {
             Run label <span className="field-unit">optional</span>
           </label>
           <div className="field-control">
-            <input id="lab-label" type="text" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} />
+            <input id="lab-label" type="text" value={label} maxLength={120} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. slower line" />
           </div>
-          <span className="field-help">A name for the run list, for example the scenario. Not part of any hash.</span>
         </div>
-        <p className="lab-lede">
-          Seed <span className="mono">{config.seed}</span>: the same seed, configuration and dataset reproduce the same result.{' '}
-          <button type="button" className="btn-link" onClick={() => focusField('seed')}>
-            Change seed
-          </button>
-        </p>
         <div className="lab-submit-row">
           <GatedButton
-            className="btn-primary lab-submit"
+            className="btn-primary cta lab-submit"
             onClick={() => void submit('run')}
             blockedReason={notReady}
-            title="Submit this configuration as an experiment job (Ctrl+Enter)"
+            title="Run this setup (Ctrl+Enter)"
             data-testid="lab-submit"
           >
-            {submitting === 'run' ? 'Submitting' : 'Run simulation'}
+            {submitting === 'run' ? 'Starting\u2026' : 'Run simulation'}
           </GatedButton>
           {submitting !== null ? <Spinner label="Submitting the experiment" /> : null}
-          <span className="lab-lede">
-            {access.reasonFor('run') ?? notReady ?? 'Ctrl+Enter also submits. The same configuration returns the existing job or run instead of simulating twice.'}
+          <span className="lab-lede muted">
+            {canRun
+              ? blocked
+                ? 'Fix the problems above first.'
+                : 'Running the same setup twice returns the earlier result instead of simulating again.'
+              : 'Running needs an API key.'}
           </span>
         </div>
       </form>
@@ -1099,42 +986,84 @@ export default function LabPage() {
         </p>
       ) : null}
 
-      <section className="lab-block" aria-label="Job and results">
-        <h3 className="lab-group-title" ref={resultRef} tabIndex={-1}>
-          {view ? 'Job and results' : 'What happens next'}
-        </h3>
+      <div ref={resultRef} tabIndex={-1} className="lab-result-anchor">
         {view && submission ? (
-          <>
-            <JobProgress view={view} />
-            {submission.configKey !== JSON.stringify(config) ? (
-              <p className="lab-lede">The form has changed since this submission; the job and links here are for the configuration that was submitted.</p>
-            ) : null}
-            <p className="lab-lede">
-              Run id <span className="mono">{submission.result.experiment.run_id}</span>.
-              {est ? (
-                <>
-                  {' '}
-                  Server estimate: <span className="mono">{fmtInt(est.ticks)}</span> evaluations, at most{' '}
-                  <span className="mono">{fmtInt(est.tape_events_upper)}</span> tape events (<span className="mono">{fmtBytes(est.output_bytes_upper)}</span>).
-                </>
-              ) : null}
-            </p>
-          </>
-        ) : (
-          <p className="lab-lede">
-            Submitting queues a job for the worker: queued, then running, then completed. Once the run exists, its views open from here.
-          </p>
-        )}
-        <RunLinks submission={submission} view={view} />
-      </section>
+          <ProgressCard submission={submission} view={view} stale={submission.configKey !== JSON.stringify(config)} detailed={detailed} />
+        ) : null}
+      </div>
 
-      <details className="lab-compare" open={fromParam !== null || undefined}>
-        <summary>Compare with{'\u2026'} an existing run (counterfactual)</summary>
-        <section className="col" aria-label="Compare with">
+      <p className="note-sim lab-note-sim">
+        Simulated results on {synthetic ? 'synthetic' : 'replayed'} market data {'\u2014'} not real trading.
+      </p>
+
+      <MoreInfo summary="What this setup changes and assumes" className="lab-more">
+        <section className="lab-block" aria-label="Changed vs starting point">
+          <h3 className="lab-group-title">What you changed</h3>
+          {originChanges.length === 0 ? (
+            <p className="lab-lede">
+              Nothing: this is the {startName} as it is.{origin.type === 'preset' ? ' Running it reproduces the preset.' : ''}
+            </p>
+          ) : (
+            <ChangeList
+              caption={`${originChanges.length} setting${originChanges.length === 1 ? ' differs' : 's differ'} from the ${startName}.`}
+              a={referenceName}
+              b="This setup"
+              changes={originChanges}
+              fields={fieldsById}
+              detailed={detailed}
+            />
+          )}
+        </section>
+
+        <section className="lab-block" aria-label="Modeling assumptions">
+          <h3 className="lab-group-title">How orders are assumed to fill</h3>
           <p className="lab-lede">
-            Pick an existing run as scenario A. &quot;Run as scenario B&quot; simulates this configuration so the two can be compared
-            decision by decision. A comparison reports which decisions and outcomes diverged; it does not attribute a P&amp;L
-            difference to a single parameter.
+            The simulator cannot see real queues, so it estimates them. Every fill and fee in the results is an estimate under these
+            assumptions, not an observation.
+          </p>
+          <dl className="lab-assume">
+            {assumptionRows(config, reference).map((r) => (
+              <div key={r.key} className="lab-assume-row">
+                <dt>
+                  {r.label}
+                  {r.changed ? <span className="lab-changed-tag"> (changed)</span> : null}
+                </dt>
+                <dd>
+                  <span className="lab-assume-value">{r.value}</span>
+                  <span className="lab-assume-help">{r.help}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="lab-block" aria-label="Size estimate">
+          <h3 className="lab-group-title">How big the run is</h3>
+          {estimate ? (
+            <p className="lab-lede">
+              About <span className="num">{fmtInt(estimate.ticks)}</span> strategy decisions, one every{' '}
+              <span className="num">{fmtDuration(config.strategy.interval_ns)}</span> across{' '}
+              <span className="num">{fmtDuration(estimate.spanNs)}</span> of market data (<span className="num">{fmtInt(estimate.rows)}</span>{' '}
+              recorded rows).
+            </p>
+          ) : (
+            <p className="lab-lede">Not available: the market data has no current version or the decision interval is invalid.</p>
+          )}
+          <p className="lab-lede">
+            Random seed <span className="num">{config.seed}</span>: the same seed, setup and data always give the same result.{' '}
+            <button type="button" className="btn-link" onClick={() => focusField('seed')}>
+              Change seed
+            </button>
+          </p>
+        </section>
+      </MoreInfo>
+
+      <details className="more-info lab-compare" open={fromParam !== null || undefined}>
+        <summary>Compare with an existing run (what-if)</summary>
+        <section className="col more-info-body" aria-label="Compare with">
+          <p className="lab-lede">
+            Pick an earlier run as scenario A, then run this setup as scenario B to compare the two decision by decision. A comparison shows
+            where decisions and outcomes diverged; it does not attribute a P&amp;L difference to a single setting.
           </p>
           {runs.error ? <ErrorBox error={runs.error} onRetry={runs.reload} /> : null}
           <div className="field">
@@ -1162,7 +1091,7 @@ export default function LabPage() {
           </div>
           <div className="row">
             <button type="button" onClick={loadBaseRun} disabled={baseRun === null}>
-              Load A&apos;s configuration into the form
+              Load A&apos;s setup into the form
             </button>
             {runs.loading || baseRunDetail.loading ? <Spinner label="Loading runs" /> : null}
             {runs.data?.incomplete ? <span className="lab-lede">first {runs.data.items.length} runs listed</span> : null}
@@ -1170,7 +1099,7 @@ export default function LabPage() {
           <ErrorBox error={baseRunDetail.error} onRetry={baseRunDetail.reload} />
           {baseRun ? (
             <>
-              <p className="mono small wrap-anywhere">A: {assumptionsLabel(baseRun.config)}</p>
+              {detailed ? <p className="mono small wrap-anywhere">A: {assumptionsLabel(baseRun.config)}</p> : null}
               {changesVsA.length === 0 ? (
                 <p className="notice">The form is identical to scenario A. Running it would return A itself.</p>
               ) : (
@@ -1180,6 +1109,7 @@ export default function LabPage() {
                   b="B (this form)"
                   changes={changesVsA}
                   fields={fieldsById}
+                  detailed={detailed}
                 />
               )}
             </>
@@ -1190,109 +1120,117 @@ export default function LabPage() {
               blockedReason={baseRunId === '' ? 'Pick a scenario A run first.' : notReady}
               data-testid="lab-submit-b"
             >
-              {submitting === 'scenario_b' ? 'Submitting' : 'Run as scenario B'}
+              {submitting === 'scenario_b' ? 'Starting\u2026' : 'Run as scenario B'}
             </GatedButton>
-            {baseRunId === '' ? (
-              <span className="lab-lede">Scenario B needs a scenario A run selected above.</span>
-            ) : (
-              <span className="lab-lede mono">A = {baseRunId}</span>
-            )}
+            {baseRunId === '' ? <span className="lab-lede muted">Pick a scenario A run above first.</span> : null}
           </div>
         </section>
       </details>
 
-      {blocked ? null : (
+      {detailed && !blocked ? (
         <JsonBlock
           summary="Request body (POST /api/v1/experiments, ns values and seed as decimal strings)"
           value={{ config: toWire.config(config), label: label.trim() === '' ? null : label.trim() }}
         />
-      )}
+      ) : null}
     </section>
   ) : null;
 
   // ----- summary -------------------------------------------------------------------------------
 
-  const latencySummary = config
-    ? fieldsById.has('execution.order_latency.entry_ns')
-      ? `${shownValue(fieldsById.get('execution.order_latency.entry_ns'), config)} / ${shownValue(fieldsById.get('execution.order_latency.response_ns'), config)}`
-      : latencyModel
-    : '';
+  const orderQty = config ? shownValue(fieldsById.get('strategy.kind.order_qty'), config) : null;
+  const riskLimit = config ? shownValue(fieldsById.get('risk.max_position'), config) : null;
+  const delay = config ? delayText(config.execution.order_latency) : '';
+  const fees = config ? feesText(config) : '';
   const summary = config ? (
-    <aside className="lab-summary" aria-label="Experiment summary">
-      <h2 className="lab-group-title">Experiment summary</h2>
+    <aside className="lab-summary" aria-label="Your simulation">
+      <h2 className="lab-summary-title">Your simulation</h2>
+      <p className="lab-summary-sentence" data-testid="lab-summary-sentence">
+        Replay <strong>{dataset?.title ?? datasetId}</strong> with a <strong>{strategyName(config.strategy.kind.type).toLowerCase()}</strong>{' '}
+        strategy, <strong>{delay}</strong> delay, <strong>{fees}</strong>.
+      </p>
       <dl className="lab-summary-list">
-        <dt>Dataset</dt>
-        <dd>
-          {dataset?.title ?? datasetId}
-          {synthetic ? (
-            <>
-              {' '}
-              <Badge kind="warn">synthetic</Badge>
-            </>
-          ) : null}
-        </dd>
-        <dt>Strategy</dt>
-        <dd>{strategyName(config.strategy.kind.type)}</dd>
-        <dt>Starting point</dt>
-        <dd>{origin.type === 'preset' ? origin.title : origin.type === 'run' ? <span className="mono">{origin.runId}</span> : 'Starting values'}</dd>
-        <dt>{origin.type === 'preset' ? 'Changed vs preset' : origin.type === 'run' ? 'Changed vs run' : 'Changed vs starting values'}</dt>
-        <dd>
-          {originChanges.length === 0 ? (
-            'nothing'
-          ) : (
-            <ul className="lab-summary-changes">
-              {originChanges.slice(0, 4).map((c) => {
-                const f = fieldsById.get(c.path);
-                return (
-                  <li key={c.path}>
-                    <span title={c.path}>{f ? f.label : pathLabel(c.path)}</span>{' '}
-                    <span className="mono">
-                      {changeValue(f, c.a, c.path)} {'\u2192'} {changeValue(f, c.b, c.path)}
-                    </span>
-                  </li>
-                );
-              })}
-              {originChanges.length > 4 ? <li>{`+${originChanges.length - 4} more (step 3)`}</li> : null}
-            </ul>
-          )}
-        </dd>
-        {fieldsById.has('strategy.kind.order_qty') ? (
+        <div>
+          <dt>Starting point</dt>
+          <dd>
+            {origin.type === 'preset'
+              ? presetShortTitle(origin.title, origin.loaded.strategy.kind.type)
+              : origin.type === 'run'
+                ? 'An earlier run'
+                : 'Cautious defaults'}
+          </dd>
+        </div>
+        {orderQty ? (
+          <div>
+            <dt>Order size</dt>
+            <dd className="num">{orderQty}</dd>
+          </div>
+        ) : null}
+        {riskLimit ? (
+          <div>
+            <dt>Risk limit</dt>
+            <dd className="num">{riskLimit}</dd>
+          </div>
+        ) : null}
+        <div>
+          <dt>Your changes</dt>
+          <dd>{originChanges.length === 0 ? 'none' : `${originChanges.length} setting${originChanges.length === 1 ? '' : 's'}`}</dd>
+        </div>
+        {detailed ? (
           <>
-            <dt>Order quantity</dt>
-            <dd className="mono">{shownValue(fieldsById.get('strategy.kind.order_qty'), config)}</dd>
+            <div>
+              <dt>Queue model</dt>
+              <dd>{queueModelLabel(config.execution.queue_model)}</dd>
+            </div>
+            <div>
+              <dt>Seed</dt>
+              <dd className="mono">{config.seed}</dd>
+            </div>
           </>
         ) : null}
-        <dt>Latency entry / response</dt>
-        <dd className="mono">{latencySummary}</dd>
-        <dt>Queue model</dt>
-        <dd>{queueModelLabel(config.execution.queue_model)}</dd>
-        <dt>Fees maker / taker</dt>
-        <dd className="mono">
-          {shownValue(fieldsById.get('execution.fees.maker'), config)} / {shownValue(fieldsById.get('execution.fees.taker'), config)}
-        </dd>
-        <dt>Seed</dt>
-        <dd className="mono">{config.seed}</dd>
       </dl>
-      <p className="lab-summary-state">
-        {blocked ? (
-          <>
-            <Badge kind="error">invalid</Badge> {problemCount} to fix
-          </>
-        ) : (
-          <>
-            <Pill tone="ok">valid</Pill> ready to run
-          </>
-        )}
-      </p>
-      <button type="button" className="btn-primary" onClick={blocked ? jumpToProblem : () => scrollToStep('lab-step-run')}>
-        {blocked ? 'Fix first problem' : 'Go to Run'}
-      </button>
-      {view && submission ? (
-        <p className="lab-lede">
-          Last submission: run <span className="mono">{submission.result.experiment.run_id}</span> {'\u00b7'} {view.headline.toLowerCase()}
-        </p>
+      {detailed && originChanges.length > 0 ? (
+        <ul className="lab-summary-changes">
+          {originChanges.slice(0, 4).map((c) => {
+            const f = fieldsById.get(c.path);
+            return (
+              <li key={c.path}>
+                <span title={c.path}>{f ? f.label : pathLabel(c.path)}</span>{' '}
+                <span className="num">
+                  {changeValue(f, c.a, c.path)} {'\u2192'} {changeValue(f, c.b, c.path)}
+                </span>
+              </li>
+            );
+          })}
+          {originChanges.length > 4 ? <li>{`+${originChanges.length - 4} more`}</li> : null}
+        </ul>
       ) : null}
+      <p className={blocked ? 'lab-summary-state lab-summary-bad' : 'lab-summary-state lab-summary-ok'}>
+        {blocked ? <TriangleAlert size={16} aria-hidden="true" /> : <Check size={16} strokeWidth={3} aria-hidden="true" />}
+        {blocked ? `${problemCount} thing${problemCount === 1 ? '' : 's'} to fix` : 'Ready to run'}
+      </p>
+      <button type="button" className="btn-primary lab-summary-go" onClick={blocked ? jumpToProblem : () => scrollToStep(STEP_RUN)}>
+        {blocked ? 'Fix the first problem' : 'Go to Run'}
+      </button>
+      {view && submission ? <p className="lab-lede muted">Last run: {view.headline.toLowerCase()}.</p> : null}
     </aside>
+  ) : null;
+
+  const keyBanner = showKeyBanner ? (
+    <div className="lab-key-banner" role="note">
+      <KeyRound size={20} aria-hidden="true" className="lab-key-icon" />
+      <p>
+        <strong>Running needs an API key</strong> {'\u2014'} you can still explore the ready-made results.
+      </p>
+      <div className="lab-key-actions">
+        <Link to={paths.runs()} className="btn cta-secondary">
+          Browse results
+        </Link>
+        <button type="button" className="btn-primary" onClick={access.openKeyDialog} data-testid="lab-sign-in">
+          Sign in with API key
+        </button>
+      </div>
+    </div>
   ) : null;
 
   let body: ReactNode;
@@ -1306,31 +1244,42 @@ export default function LabPage() {
   } else if (noDatasets) {
     body = (
       <Empty>
-        <p>No datasets are installed, so there is nothing to replay.</p>
+        <p>No market data is installed, so there is nothing to replay.</p>
         <p>
-          Create one with <code>blackbox synth</code> or <code>blackbox ingest-tardis</code>; see <Link to={paths.datasets()}>Datasets</Link>.
+          Create some with <code>blackbox synth</code> or <code>blackbox ingest-tardis</code>; see <Link to={paths.datasets()}>Datasets</Link>.
         </p>
       </Empty>
     );
   } else if (loadingInitial || !ready) {
-    body = <Spinner label="Loading datasets and presets" />;
+    body = <Spinner label="Loading market data and starting points" />;
   } else {
     body = (
-      <div className="lab">
-        <div className="lab-main">
-          {stepChoose}
-          {stepConfigure}
-          {stepReview}
-          {stepRun}
+      <>
+        {keyBanner}
+        <div className="lab">
+          <div className="lab-main">
+            {stepPick}
+            {stepAdjust}
+            {stepRun}
+          </div>
+          {summary}
         </div>
-        {summary}
-      </div>
+      </>
     );
   }
 
   return (
-    <Workspace context={datasetId} toolbar={toolbar} scroll>
-      {body}
+    <Workspace context={datasetId} scroll ownHeading>
+      <div className="lab-page">
+        <header className="lab-hero">
+          <p className="lab-eyebrow">Strategy Lab</p>
+          <h1 className="lab-title">Run a simulation</h1>
+          <p className="lab-hero-lede">
+            Test a trading strategy on replayed market data in three steps: pick a starting point, adjust it if you like, and run it.
+          </p>
+        </header>
+        {body}
+      </div>
     </Workspace>
   );
 }

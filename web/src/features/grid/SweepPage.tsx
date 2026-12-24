@@ -1,4 +1,5 @@
-// Experiment Comparison -> Sweep result (`/compare/sweeps/:sweepId`): one sweep as the server holds
+// Experiment Comparison -> Sweep result (`/compare/sweeps/:sweepId`): the answer first (how far the
+// sweep has got), then the report, the matrix and the runs, stacked. One sweep as the server holds
 // it (`GET /api/v1/sweeps/{id}`), re-read while any run can still change (every 2 s; 5 s while
 // the API wakes or the tab is hidden). Each configuration runs once, or twice (in sample and out
 // of sample) with a partition; a run's value is the metric the server serves for it, and a run
@@ -18,20 +19,20 @@ import { DataTable, type Column } from "../../components/DataTable";
 import { DASH, fmtDurationExact, fmtInt, fmtStat } from "../../components/fmt";
 import { strategyLabel } from "../../components/describe";
 import { fmtNsUtc } from "../../components/ns";
-import { SplitPane } from "../../components/SplitPane";
 import { ToolbarDivider } from "../../components/Toolbar";
 import { Term } from "../../components/Tooltip";
-import { BasisBadge, Empty, ErrorBox, HashText, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
+import { BasisBadge, Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
 import { GatedButton } from "../../shell/access";
 import { isWakingError, useApiPhase } from "../../shell/health";
 import { paths } from "../../shell/paths";
+import { useDetail } from "../../shell/settings";
 import { Workspace } from "../../shell/Workspace";
 import { CompareTabs } from "../experiments/CompareTabs";
 import { STATE_NOTE, STATE_TONE, pollInterval } from "../sim/jobs";
 import { METRICS, OBJECTIVES, axisValueLabels, buildScale, humanizeCaveat, legendValues, scaleColor } from "./gridModel";
 import type { MetricDef, Scale } from "./gridModel";
 import type { SweepNavState } from "./SweepFormPage";
-import { LIVE_SWEEP, SWEEP_TONE, axisName, designText, progressText } from "./SweepList";
+import { LIVE_SWEEP, SWEEP_LABEL, SWEEP_TONE, axisName, designText, progressText } from "./SweepList";
 import "./grid.css";
 
 const RUN_TONE: Record<SweepRunState, "ok" | "warn" | "error" | "neutral" | "info"> = {
@@ -116,6 +117,7 @@ function SweepView({ id }: { id: string }) {
   const def = METRICS.find((m) => m.key === metricKey) ?? (METRICS[0] as MetricDef);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<unknown>(null);
+  const detailed = useDetail() === "detailed";
 
   const cancel = async () => {
     setCancelling(true);
@@ -147,31 +149,27 @@ function SweepView({ id }: { id: string }) {
   if (sweep === null) {
     return (
       <Workspace context={id.slice(0, 12)} toolbar={toolbar} scroll>
-        <div className="pad-3">{error ? <ErrorBox error={error} onRetry={restart} /> : <Spinner label="Loading the sweep" />}</div>
+        <div className="grd-page">{error ? <ErrorBox error={error} onRetry={restart} /> : <Spinner label="Loading the sweep" />}</div>
       </Workspace>
     );
   }
 
   const objective = OBJECTIVES.find((o) => o.metric === sweep.objective.metric)?.label ?? sweep.objective.metric;
-  const summary = (
-    <Panel title={sweep.label === "" ? `Sweep ${sweep.id.slice(0, 12)}` : sweep.label} basis="modeled">
-      {opened?.existing ? (
-        <Notice tag="Existing" tone="info">
-          Same sweep already exists in this workspace; the server returned it instead of starting another, and it is
-          opened here.
-        </Notice>
-      ) : null}
-      {error ? <ErrorBox error={error} onRetry={restart} /> : null}
-      {cancelError ? <ErrorBox error={cancelError} /> : null}
+  const p = sweep.progress;
+  const answer =
+    sweep.state === "completed"
+      ? `All ${fmtInt(p.runs_total)} simulations are done.`
+      : sweep.state === "partial"
+        ? `Finished with gaps: ${fmtInt(p.completed)} of ${fmtInt(p.runs_total)} simulations completed.`
+        : sweep.state === "cancelled"
+          ? `Cancelled after ${fmtInt(p.completed)} of ${fmtInt(p.runs_total)} simulations.`
+          : `${fmtInt(p.completed)} of ${fmtInt(p.runs_total)} simulations done so far.`;
+  const about = (
+    <MoreInfo summary="About this sweep">
       <dl className="kv">
-        <dt>State</dt>
-        <dd>
-          <Pill tone={SWEEP_TONE[sweep.state]}>{sweep.state}</Pill>
-          {live ? <span className="dim"> re-read every 2 s while live (5 s while the API wakes or this tab is hidden)</span> : null}
-        </dd>
         <dt>Progress</dt>
-        <dd className="mono">{progressText(sweep.progress)}</dd>
-        <dt>Design</dt>
+        <dd>{progressText(sweep.progress)}</dd>
+        <dt>Varies</dt>
         <dd>{designText(sweep)}</dd>
         {sweep.partition ? (
           <>
@@ -192,52 +190,54 @@ function SweepView({ id }: { id: string }) {
         ) : null}
         {sweep.spec ? (
           <>
-            <dt>Base configuration</dt>
+            <dt>Base setup</dt>
             <dd>
-              strategy <span>{strategyLabel(sweep.spec.base.strategy.kind)}</span> on dataset{" "}
-              <span className="mono">{sweep.spec.base.dataset_id}</span>
+              {strategyLabel(sweep.spec.base.strategy.kind)} on {sweep.spec.base.dataset_id}
             </dd>
           </>
         ) : null}
-        <dt>Sweep</dt>
-        <dd>
-          <HashText hash={sweep.id} /> <span className="dim">version {sweep.version} {"\u00b7"} spec <HashText hash={sweep.fingerprint} /></span>
-        </dd>
-        <dt>Created</dt>
+        <dt>Created (UTC)</dt>
         <dd className="mono">{fmtNsUtc(sweep.created_at_ns, 0)}</dd>
+        {detailed ? (
+          <>
+            <dt>Sweep</dt>
+            <dd>
+              <HashText hash={sweep.id} /> <span className="dim">version {sweep.version} {"\u00b7"} spec <HashText hash={sweep.fingerprint} /></span>
+            </dd>
+          </>
+        ) : null}
       </dl>
-    </Panel>
+      {live ? <p className="grd-help">The page refreshes every 2 s while the sweep runs (5 s while the server wakes or this tab is hidden).</p> : null}
+    </MoreInfo>
   );
 
   const showMatrix = sweep.design === "grid" && sweep.axes.length >= 1 && sweep.axes.length <= 2;
   return (
-    <Workspace context={sweep.label === "" ? sweep.id.slice(0, 12) : sweep.label} toolbar={toolbar} layout>
-      <SplitPane
-        id="compare.sweep.result"
-        orientation="vertical"
-        panes={[
-          { id: "summary", label: "Sweep", defaultSize: "22%", minSize: "10%", content: summary },
-          { id: "report", label: "Report", defaultSize: "30%", minSize: "10%", content: <ReportPanel sweep={sweep} /> },
-          ...(showMatrix
-            ? [
-                {
-                  id: "matrix",
-                  label: "Result matrix",
-                  defaultSize: "26%",
-                  minSize: "12%",
-                  content: <MatrixPanel sweep={sweep} def={def} onMetric={setMetricKey} />,
-                },
-              ]
-            : []),
-          {
-            id: "runs",
-            label: "Runs",
-            defaultSize: showMatrix ? "22%" : "48%",
-            minSize: "12%",
-            content: <RunsPanel sweep={sweep} def={def} onMetric={showMatrix ? null : setMetricKey} />,
-          },
-        ]}
-      />
+    <Workspace context={sweep.label === "" ? sweep.id.slice(0, 12) : sweep.label} toolbar={toolbar} scroll ownHeading>
+      <div className="grd-page">
+        <header className="grd-hero">
+          <p className="grd-eyebrow">Sweep {"\u00b7"} {designText(sweep)}</p>
+          <h1 className="grd-title">{sweep.label === "" ? "Untitled sweep" : sweep.label}</h1>
+          <p className="grd-hero-lede grd-answer">
+            <Pill tone={SWEEP_TONE[sweep.state]} title={sweep.state}>
+              {SWEEP_LABEL[sweep.state]}
+            </Pill>{" "}
+            {answer}
+          </p>
+          {opened?.existing ? (
+            <p className="grd-flash" role="status">
+              This exact sweep already existed, so it was opened instead of starting another.
+            </p>
+          ) : null}
+          {error ? <ErrorBox error={error} onRetry={restart} /> : null}
+          {cancelError ? <ErrorBox error={cancelError} /> : null}
+          <p className="grd-note-sim">Simulated results on replayed market data {"\u2014"} not real trading.</p>
+          {about}
+        </header>
+        <ReportPanel sweep={sweep} />
+        {showMatrix ? <MatrixPanel sweep={sweep} def={def} onMetric={setMetricKey} /> : null}
+        <RunsPanel sweep={sweep} def={def} onMetric={showMatrix ? null : setMetricKey} />
+      </div>
     </Workspace>
   );
 }

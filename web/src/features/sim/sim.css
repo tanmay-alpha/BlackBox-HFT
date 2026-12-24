@@ -1,4 +1,210 @@
-/* Simulation Workbench and job presentation (UI_DESIGN_SPEC.md §10.4, §11.5). */
+/* Jobs & sweeps page and job presentation (UI_DESIGN_SPEC.md §10.4, §11.5): a hero that answers
+   "what is the simulator doing?", calm 12 px cards, friendly status chips. */
+
+.sim-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-6) 64px;
+}
+
+.ws:has(.sim-page) .ws-density {
+  display: none;
+}
+
+.sim-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 760px;
+}
+
+.sim-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.sim-title {
+  margin: 0;
+  color: var(--fg-0);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 38px;
+  letter-spacing: -0.01em;
+}
+
+.sim-lede {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+}
+
+.sim-page .muted {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.sim-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.sim-cta,
+.job-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 44px;
+  padding: 0 var(--sp-5);
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.sim-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-5) var(--sp-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.sim-job {
+  border-color: var(--border);
+}
+
+.sim-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+}
+
+.sim-card-title {
+  margin: 0;
+  color: var(--fg-0);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.sim-id {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.sim-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  font-size: var(--text-sm);
+}
+
+.sim-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+}
+
+.sim-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.sim-flash {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.sim-note-sim {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.job-row-link {
+  color: var(--fg-0);
+}
+
+/* ----- job detail ---------------------------------------------------------------------- */
+
+.job-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.job-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.job-sentence {
+  margin: 0;
+  color: var(--fg-0);
+  font-size: var(--text-md);
+}
+
+.job-line {
+  margin: 0;
+  color: var(--fg-1);
+}
+
+.job-warn {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--warn);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-2);
+  color: var(--fg-1);
+}
+
+.job-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.job-run-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+}
+
+.job-actions {
+  gap: var(--sp-2);
+}
+
+.job-state-raw {
+  margin-left: var(--sp-1);
+  opacity: 0.7;
+  font-weight: 400;
+  text-transform: none;
+}
 
 .job-progress {
   display: inline-flex;
@@ -10,28 +216,58 @@
 .job-progress-bar {
   position: relative;
   display: inline-block;
-  width: 96px;
-  height: 6px;
-  background: var(--bg-3);
-  border: 1px solid var(--border-subtle);
   flex: none;
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--bg-3);
 }
 
 .job-progress-fill {
   position: absolute;
   inset: 0 auto 0 0;
+  border-radius: 3px;
   background: var(--accent);
 }
 
 .job-progress-text {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .job-detail .kv > dd {
   min-width: 0;
 }
 
-.job-run-links {
-  gap: var(--sp-2);
-  flex-wrap: wrap;
+@media (max-width: 599px) {
+  .sim-page {
+    padding: var(--sp-5) var(--sp-4) var(--sp-8);
+  }
+
+  .sim-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .sim-card {
+    padding: var(--sp-4);
+  }
+
+  .sim-cta,
+  .job-cta {
+    flex: 1 1 100%;
+    justify-content: center;
+  }
+
+  .sim-page select,
+  .sim-page button,
+  .sim-back,
+  .sim-filter {
+    min-height: var(--h-touch);
+  }
+
+  .job-progress-bar {
+    width: 72px;
+  }
 }

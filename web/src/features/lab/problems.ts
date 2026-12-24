@@ -43,10 +43,29 @@ export function collectProblems(sections: Section[], config: RunConfig): Problem
   const flagged = new Set(fields.map((p) => p.fieldId));
   const rules: string[] = [];
   const rawByField = new Map<string, string[]>();
+  const attach = (id: string, text: string) => rawByField.set(id, [...(rawByField.get(id) ?? []), text]);
   for (const text of validateRunConfig(config)) {
-    const hit = ruleFieldPaths(text).filter((id) => flagged.has(id));
-    if (hit.length === 0) rules.push(text);
-    for (const id of hit) rawByField.set(id, [...(rawByField.get(id) ?? []), text]);
+    const paths = ruleFieldPaths(text);
+    const hit = paths.filter((id) => flagged.has(id));
+    for (const id of hit) attach(id, text);
+    if (hit.length > 0) continue;
+    // A rule about fields that pass their own checks (e.g. a zero order size): list it against the
+    // first of them, worded with the form's labels, so it links to the field.
+    const located = paths.flatMap((id) => {
+      const s = sections.find((x) => x.fields.some((f) => f.id === id));
+      const f = s?.fields.find((x) => x.id === id);
+      return s && f ? [{ section: s, field: f }] : [];
+    });
+    if (located.length === 0) {
+      rules.push(text);
+      continue;
+    }
+    const first = located[0];
+    let plain = text.replace(/^[a-z_]+: /, '');
+    for (const { field } of located) plain = plain.replace(new RegExp(`\\b${field.id.split('.').pop() ?? ''}\\b`, 'g'), field.label);
+    fields.push({ sectionId: first.section.id, fieldId: first.field.id, text: `${first.section.title} \u203a ${plain}` });
+    flagged.add(first.field.id);
+    attach(first.field.id, text);
   }
   return { fields, rules, rawByField, count: fields.length + rules.length };
 }
