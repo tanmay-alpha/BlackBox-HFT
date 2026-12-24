@@ -17,7 +17,7 @@ import { RouteTabs } from '../../components/Tabs';
 import { LIMITATIONS_HEADING, MarkdownBlocks, parseBlocks, renderInline, sectionOf, type Block } from '../../components/Markdown';
 import { DASH, fmtBytes, fmtDuration, fmtInt, fmtNum, fmtPct, fmtPnl } from '../../components/fmt';
 import { fmtNsUtc } from '../../components/ns';
-import { Empty, ErrorBox, HashText, Notice, Panel, Pill, Spinner, useAsync } from '../../components/ui';
+import { Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, useAsync } from '../../components/ui';
 import { GatedButton } from '../../shell/access';
 import { useAnnounce } from '../../shell/announce';
 import { paths } from '../../shell/paths';
@@ -121,6 +121,12 @@ function AtAGlance({ run }: { run: RunDetail }) {
       <h2 id="report-glance-title" className="report-glance-title" title={run.label ?? undefined}>
         {run.label ? runLabelText(run.label, titles) : 'Unlabelled run'}
       </h2>
+      <p className="lede report-answer">
+        {strategyName(run.strategy_kind)} {m.net_pnl < 0 ? 'lost' : m.net_pnl > 0 ? 'made' : 'broke even, at'} <span className="num">{fmtNum(Math.abs(m.net_pnl), 2)}</span> after fees; the worst
+        drop from a peak was <span className="num">{fmtNum(m.max_drawdown, 2)}</span>, and {fmtPct(m.fill_ratio_orders)} of its {fmtInt(m.orders_submitted)} orders got a fill (traded).
+      </p>
+      <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+      <MoreInfo summary="Run settings and headline numbers">
       <dl className="kv">
         {rows.map(([k, v]) => (
           <Fragment key={k}>
@@ -129,6 +135,7 @@ function AtAGlance({ run }: { run: RunDetail }) {
           </Fragment>
         ))}
       </dl>
+      </MoreInfo>
       <p className="note">
         Simulated on a replay of the run&apos;s dataset without market impact; simulated fills and estimated queue position are modeled. The full report follows; Download .md saves the same
         text. <Link to={paths.riskRun(run.run_id)}>Charts in Risk &amp; P&amp;L</Link>
@@ -386,7 +393,11 @@ function RunReport({ runId }: { runId: string }) {
                   <Empty>The report has no limitations section.</Empty>
                 )}
               </Panel>
-              {run.data ? <ManifestPanel run={run.data} /> : null}
+              {run.data ? (
+                <MoreInfo summary="Reproducibility details">
+                  <ManifestPanel run={run.data} />
+                </MoreInfo>
+              ) : null}
             </>
           ) : null}
         </aside>
