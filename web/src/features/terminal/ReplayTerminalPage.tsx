@@ -40,6 +40,7 @@ import {
 } from '../../components/ui';
 import type { AsyncResult } from '../../components/ui';
 import { useInspector } from '../../shell/inspector';
+import { useDetail } from '../../shell/settings';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
 import { eventSummary, eventTitle } from '../forensics/eventFormat';
@@ -60,6 +61,11 @@ import '../replay/replay.css';
 import './terminal.css';
 
 const NS_PER_S = 1_000_000_000;
+
+/** Plain outcome words, with one spelling of "cancelled" across the console. */
+function outcomeText(outcome: string): string {
+  return words(outcome).replace(/\bcanceled\b/g, 'cancelled');
+}
 /**
  * Longest span fetched per request. 10 s keeps a window's fills, equity and orders (sent once,
  * on its first timeline page) far below the anonymous 1 MiB response cap: on the 120 s demo
@@ -308,6 +314,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   const [focus, setFocus] = useState<{ t: number; key: number } | null>(null);
   const [tab, setTab] = useState<BottomTab>('events');
   const phone = usePhone();
+  const detailed = useDetail() === 'detailed';
   const demoTitles = useDemoTitles();
   const compact = useMediaQuery(COMPACT_TOOLBAR_QUERY);
   const shortDock = useMediaQuery(SHORT_DOCK_QUERY);
@@ -845,16 +852,23 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
     { id: 'qty', header: 'Qty', numeric: true, cell: (o) => fmtQty(o.qty, inst), sortValue: (o) => o.qty },
     {
       id: 'outcome',
-      header: 'Outcome',
-      cell: (o) => (
-        <Badge kind={outcomeKind(o.outcome)} title={OUTCOME_MEANING[o.outcome]}>
-          {words(o.outcome)}
-        </Badge>
-      ),
+      header: detailed ? 'Outcome' : 'Status',
+      cell: (o) =>
+        detailed ? (
+          <Badge kind={outcomeKind(o.outcome)} title={OUTCOME_MEANING[o.outcome]}>
+            {outcomeText(o.outcome)}
+          </Badge>
+        ) : (
+          <span title={OUTCOME_MEANING[o.outcome]}>{outcomeText(o.outcome)}</span>
+        ),
       sortValue: (o) => o.outcome,
     },
-    { id: 'decision', header: 'Decision (local)', cell: (o) => <ClockText ns={o.decision_ts} />, sortValue: (o) => o.decision_ts },
-    { id: 'arrival', header: 'Arrival (exch)', cell: (o) => <ClockText ns={o.exch_arrival_ts} />, sortValue: (o) => o.exch_arrival_ts },
+    ...(detailed
+      ? [
+          { id: 'decision', header: 'Decision (local)', cell: (o: OrderRecord) => <ClockText ns={o.decision_ts} />, sortValue: (o: OrderRecord) => o.decision_ts },
+          { id: 'arrival', header: 'Arrival (exch)', cell: (o: OrderRecord) => <ClockText ns={o.exch_arrival_ts} />, sortValue: (o: OrderRecord) => o.exch_arrival_ts },
+        ]
+      : [{ id: 'decision', header: 'Placed at', numeric: true, cell: (o: OrderRecord) => secondsLabel(o.decision_ts), sortValue: (o: OrderRecord) => o.decision_ts }]),
   ];
 
   function selectAndMove(o: OrderRecord) {
@@ -864,6 +878,12 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
 
   // The run is known before its first window arrives, so the page heading is shown from the start
   // (the loading line sits under it); only the window summary waits for the data.
+  const lede = (
+    <>
+      The coloured map is the order book over time; our strategy{'\u2019'}s simulated orders and fills (orders that traded)
+      are drawn on top. Press Play, or click anywhere on the map to jump there.
+    </>
+  );
   const title = (
     <div className="term-intro">
       <h1 className="term-title">
@@ -873,11 +893,15 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
           {run.label ? <span title={run.label}>{runLabelText(run.label, demoTitles)}</span> : <span className="mono">{runId}</span>}
         </span>
       </h1>
-      <p className="term-lede">
-        The coloured map is the order book over time; our strategy{'\u2019'}s simulated orders and fills (orders that
-        traded) are drawn on top. Press Play, or click anywhere on the map to jump there.{' '}
-        <span className="note-sim">Simulated results on synthetic market data {'\u2014'} not real trading.</span>
-      </p>
+      {phone ? (
+        <details className="term-howto">
+          <summary>How to read this</summary>
+          <p className="term-lede">{lede}</p>
+        </details>
+      ) : (
+        <p className="term-lede">{lede}</p>
+      )}
+      <p className="note-sim term-note">Simulated results on synthetic market data {'\u2014'} not real trading.</p>
     </div>
   );
 
@@ -1259,24 +1283,26 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
 }
 
 function OrderTimes({ d, onCursor }: { d: OrderDetail; onCursor: (t: number) => void }) {
+  const detailed = useDetail() === 'detailed';
+  const at = (ns: number, clock: string) => (detailed ? <><ClockText ns={ns} /> ({clock})</> : secondsLabel(ns));
   return (
     <div className="row term-order-times small">
       <button type="button" className="btn-link" onClick={() => onCursor(d.order.decision_ts)}>
-        decision <ClockText ns={d.order.decision_ts} /> (local)
+        placed {at(d.order.decision_ts as number, 'local')}
       </button>
       {d.order.exch_arrival_ts !== null ? (
         <button type="button" className="btn-link" onClick={() => onCursor(d.order.exch_arrival_ts as number)}>
-          arrival <ClockText ns={d.order.exch_arrival_ts} /> (exch)
+          reached exchange {at(d.order.exch_arrival_ts as number, 'exch')}
         </button>
       ) : null}
       {d.order.first_fill_ts !== null ? (
         <button type="button" className="btn-link" onClick={() => onCursor(d.order.first_fill_ts as number)}>
-          first fill <ClockText ns={d.order.first_fill_ts} /> (exch)
+          first fill {at(d.order.first_fill_ts as number, 'exch')}
         </button>
       ) : null}
       {d.order.terminal_ts !== null ? (
         <button type="button" className="btn-link" onClick={() => onCursor(d.order.terminal_ts as number)}>
-          terminal <ClockText ns={d.order.terminal_ts} /> (exch)
+          done {at(d.order.terminal_ts as number, 'exch')}
         </button>
       ) : null}
     </div>
@@ -1292,7 +1318,7 @@ function OrderHead({ d }: { d: OrderDetail }) {
         {d.order.ord_type}
       </span>
       <Badge kind={outcomeKind(d.order.outcome)} title={OUTCOME_MEANING[d.order.outcome]}>
-        {words(d.order.outcome)}
+        {outcomeText(d.order.outcome)}
       </Badge>
     </div>
   );
@@ -1339,6 +1365,7 @@ function SelectedOrder({
   onCursor: (t: number) => void;
 }) {
   const [selectedSeq, setSelectedSeq] = useState<number | null>(null);
+  const phone = usePhone();
   const cited = useMemo(() => new Set<number>(), []);
   const d = detail.data;
   return (
@@ -1358,8 +1385,14 @@ function SelectedOrder({
         <div className="term-order-empty">
           <p className="term-order-empty-title">No order selected yet</p>
           <p className="muted">
-            Click one of our orders in the book, in {'\u201c'}What happened{'\u201d'} or in {'\u201c'}Our orders{'\u201d'} to see
-            its story: when the strategy decided, when it reached the exchange, and whether it traded.
+            {phone ? (
+              <>Tap one of our orders in the Book or Events tab</>
+            ) : (
+              <>
+                Click one of our orders in the book, in {'\u201c'}What happened{'\u201d'} or in {'\u201c'}Our orders{'\u201d'}
+              </>
+            )}{' '}
+            to see its story: when the strategy decided, when it reached the exchange, and whether it traded.
           </p>
         </div>
       ) : null}

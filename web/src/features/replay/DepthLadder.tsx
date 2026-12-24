@@ -44,14 +44,31 @@ function scrollParent(el: HTMLElement): HTMLElement | null {
 }
 
 export function DepthLadder({ frame, instrument, rows, caption, own }: DepthLadderProps) {
-  // The best bid and ask meet at the spread row: centre it once in the scrolling pane, so a short
-  // pane opens on the inside of the book instead of the far asks. Later scrolling is the user's.
+  // The best bid and ask meet at the spread row: keep it centred in the scrolling pane on every
+  // frame, so the inside of the book stays in view while playing. A manual scroll that takes the
+  // spread out of view pauses this until the reader scrolls the spread back into view.
   const spreadRef = useRef<HTMLTableRowElement | null>(null);
-  const centred = useRef(false);
+  const manual = useRef(false);
+  const lastSet = useRef<number | null>(null);
+  const frameTs = frame?.ts ?? null;
   useLayoutEffect(() => {
     const row = spreadRef.current;
-    if (centred.current || !row) return;
-    centred.current = true;
+    if (!row) return;
+    const sc = scrollParent(row);
+    if (!sc) return;
+    const onScroll = () => {
+      if (lastSet.current !== null && Math.abs(sc.scrollTop - lastSet.current) < 1) return;
+      lastSet.current = null;
+      const r = row.getBoundingClientRect();
+      const v = sc.getBoundingClientRect();
+      manual.current = r.bottom < v.top || r.top > v.bottom;
+    };
+    sc.addEventListener('scroll', onScroll, { passive: true });
+    return () => sc.removeEventListener('scroll', onScroll);
+  }, [frame === null]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const row = spreadRef.current;
+    if (manual.current || !row) return;
     const sc = scrollParent(row);
     if (!sc) return;
     const r = row.getBoundingClientRect();
@@ -61,14 +78,17 @@ export function DepthLadder({ frame, instrument, rows, caption, own }: DepthLadd
     const first = row.parentElement?.firstElementChild;
     const head = row.closest('table')?.querySelector('thead');
     const rowH = first ? first.getBoundingClientRect().height : 0;
-    if (!first || rowH <= 0) {
-      sc.scrollTop = target;
-      return;
+    let next = target;
+    if (first && rowH > 0) {
+      const headH = head ? head.getBoundingClientRect().height : 0;
+      const base = first.getBoundingClientRect().top - s.top + sc.scrollTop - headH;
+      next = base + Math.round((target - base) / rowH) * rowH;
     }
-    const headH = head ? head.getBoundingClientRect().height : 0;
-    const base = first.getBoundingClientRect().top - s.top + sc.scrollTop - headH;
-    sc.scrollTop = Math.max(0, base + Math.round((target - base) / rowH) * rowH);
-  });
+    next = Math.max(0, Math.min(sc.scrollHeight - sc.clientHeight, next));
+    if (Math.abs(sc.scrollTop - next) < 1) return;
+    sc.scrollTop = next;
+    lastSet.current = sc.scrollTop;
+  }, [frameTs, rows]);
   if (!frame) {
     return <Empty>No depth frame at or before the cursor in this window.</Empty>;
   }
@@ -108,7 +128,7 @@ export function DepthLadder({ frame, instrument, rows, caption, own }: DepthLadd
   return (
     <div className="table-scroll">
       <table className="table ladder">
-        <caption>
+        <caption className="ladder-caption">
           Book at frame <ClockText ns={frame.ts} /> {caption ?? '(displayed aggregate quantity per price level)'}
         </caption>
         <thead>
