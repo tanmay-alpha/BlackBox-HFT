@@ -493,3 +493,103 @@ details.book-window > summary {
     font-size: var(--text-lg);
   }
 }
+
+/* ----- approachable layer (simple mode) ---------------------------------------------------- */
+.term-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+}
+
+.term-title-sub {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+
+.term-lede {
+  margin: 0;
+  max-width: 96ch;
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.term-lede .note-sim {
+  color: var(--fg-2);
+}
+
+.term-secs {
+  font-family: var(--font-sans);
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 8ch;
+  display: inline-block;
+}
+
+.term-swatch-heat {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--sp-1);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.term-swatch-heat-bid {
+  background: var(--bid-bar);
+}
+
+.term-swatch-heat-ask {
+  background: var(--ask-bar);
+}
+
+.term-legend {
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  color: var(--fg-1);
+}
+
+.term-ev-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--sp-1) var(--sp-2);
+  min-width: 0;
+}
+
+.term-ev-time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.term-ev-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.term-ev-order {
+  color: var(--fg-2);
+}
+
+.term-order-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 48ch;
+  margin: var(--sp-6) auto;
+  text-align: center;
+}
+
+.term-order-empty p {
+  margin: 0;
+}
+
+.term-order-empty-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+:root[data-detail='simple'] .book-cursor .detail-only {
+  display: none;
+}

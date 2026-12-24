@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../../api/client";
+import { SimNote } from "../risk/SimNote";
 import type { Comparison, CursorPage, RunDetail, Run } from "../../api/model";
 import type {
   Alignment,
@@ -21,9 +22,9 @@ import { ConfigValue, configDiffRows, metricLabel } from "../../components/confi
 import { exchangeModelLabel, feeLabel, latencyLabel, queueModelLabel, strategyName } from "../../components/describe";
 import { DataTable, type Column } from "../../components/DataTable";
 import { fmtDuration, fmtInt, fmtNum, fmtPrice, fmtQty, fmtSigned } from "../../components/fmt";
-import { pathLabel, runLabelText, unitLabel, useDemoTitles, valueLabel } from "../../components/labels";
+import { configValueText, pathLabel, runLabelText, unitLabel, useDemoTitles, valueLabel } from "../../components/labels";
 import { fmtNsUtc } from "../../components/ns";
-import { Badge, BasisBadge, Empty, ErrorBox, HashText, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
+import { Badge, BasisBadge, Empty, ErrorBox, HashText, MoreInfo, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
 import { GatedButton } from "../../shell/access";
 import { paths } from "../../shell/paths";
 import { ClockText, EvidenceLegend } from "../forensics/evidence";
@@ -52,10 +53,10 @@ export default function ComparePage() {
   return (
     <div className="cmp-page">
       <header className="cmp-title">
-        <h1>Scenario comparison</h1>
-        <p className="dim">
-          Two simulations side by side, as compared by the server: which configuration fields differ, which measured
-          outcomes differ, and where the two tapes first part. Both are simulations on replayed market data (recorded or synthetic, as each run&apos;s dataset declares).
+        <p className="hero-eyebrow">Compare</p>
+        <h1 className="hero-title">Compare two runs</h1>
+        <p className="hero-lede">
+          Two simulations of the same market, side by side: what setting changed, how the results moved, and the first moment the two runs behaved differently.
         </p>
       </header>
       {a === "" || b === "" ? (
@@ -430,15 +431,70 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
   const sameDataset =
     runA !== undefined && runB !== undefined && runA.dataset.id === runB.dataset.id && runA.dataset.origin_ns === runB.dataset.origin_ns;
 
+  const diffRows = configDiffRows(cmp.config_diffs);
+  const changed = diffRows.map((r) => pathLabel(r.path).toLowerCase());
+  const changedText = changed.length === 0 ? "no setting" : changed.length === 1 ? changed[0] : `${changed.slice(0, -1).join(", ")} and ${changed[changed.length - 1]}`;
+  const others = cmp.eligibility.reasons.map((r) => pathLabel(r.field).toLowerCase());
+
   return (
     <>
-      <EvidenceLegend />
-      <p className="dim small">
-        Comparison <HashText hash={cmp.id} /> {cmp.label === "" ? null : <strong title={cmp.label}>{runLabelText(cmp.label, titles)}</strong>} · version{" "}
-        <span className="mono">{cmp.version}</span> · comparator version <span className="mono">{cmp.comparator_version}</span>{" "}
-        · created <span className="mono">{fmtNsUtc(cmp.created_at_ns, 0)}</span>
-      </p>
+      <section className="cmp-answer" aria-labelledby="cmp-answer-title">
+        <h2 id="cmp-answer-title" className="cmp-answer-title">What changed between these two runs</h2>
+        {diffRows.length === 0 ? (
+          <p className="lede">No setting differs between the two runs.</p>
+        ) : (
+          <ul className="cmp-changes">
+            {diffRows.map((row) => (
+              <li key={row.path}>
+                <strong title={row.path}>{pathLabel(row.path)}</strong>: <span className="cmp-tag">A</span>{" "}
+                <span className="tnum">{configValueText(row.a.path, row.a.value)}</span> <span aria-hidden="true">{"\u2192"}</span>
+                <span className="visually-hidden"> versus </span> <span className="cmp-tag">B</span>{" "}
+                <span className="tnum">{configValueText(row.b.path, row.b.value)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="cmp-verdict">
+          {cmp.eligibility.like_for_like
+            ? `Same market and strategy; only the ${changedText} differ${changed.length === 1 ? "s" : ""}, so the differences below come from that change.`
+            : `The runs also differ in ${others.join(", ")}, so the differences below mix several changes.`}
+        </p>
+        <MetricCards rows={cmp.metrics} />
+        <SimNote datasetId={runA?.dataset.id ?? null} />
+        <div className="detail-only">
+          <EvidenceLegend />
+          <p className="dim small">
+            Comparison <HashText hash={cmp.id} /> {cmp.label === "" ? null : <strong title={cmp.label}>{runLabelText(cmp.label, titles)}</strong>} · version{" "}
+            <span className="mono">{cmp.version}</span> · comparator version <span className="mono">{cmp.comparator_version}</span>{" "}
+            · created <span className="mono">{fmtNsUtc(cmp.created_at_ns, 0)}</span>
+          </p>
+        </div>
+      </section>
 
+      <Panel title="Where they first differ">
+        {alignment === null ? (
+          notAligned
+        ) : first === null ? (
+          <Empty>
+            The runs never differ: every decision played out identically in both, timing and fees included.
+          </Empty>
+        ) : (
+          <FirstDivergence pair={first} outcomePair={alignment.first_outcome_divergence} cmp={cmp} instA={instA} instB={instB} />
+        )}
+      </Panel>
+
+      <Panel title="Money over time, both runs">
+        {equity.error ? (
+          <ErrorBox error={equity.error} onRetry={equity.reload} />
+        ) : equity.data ? (
+          <EquityOverlay a={equity.data[0]} b={equity.data[1]} divergenceTs={first === null ? null : first.decision_ts} sameDataset={sameDataset} />
+        ) : (
+          <Spinner label="Loading both equity curves" />
+        )}
+      </Panel>
+
+      <MoreInfo summary="All details: settings, every metric and each order" className="cmp-more">
+      <div className="col cmp-more-body">
       <section className="cmp-scenarios" aria-label="Scenarios">
         {runA ? <ScenarioCard tag="A" label={cmp.label_a} run={runA} /> : null}
         {runB ? <ScenarioCard tag="B" label={cmp.label_b} run={runB} /> : null}
@@ -455,34 +511,11 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
         </div>
       </Panel>
 
-      <Panel title="First divergence">
-        {alignment === null ? (
-          notAligned
-        ) : first === null ? (
-          <Empty>
-            No non-identical pair: every aligned decision is identical in both runs, timing, fees and recorded lifecycle
-            included.
-          </Empty>
-        ) : (
-          <FirstDivergence pair={first} outcomePair={alignment.first_outcome_divergence} cmp={cmp} instA={instA} instB={instB} />
-        )}
-      </Panel>
-
       <Panel title="Afterwards">
         <div className="col cmp-afterwards">
           <section className="col" aria-labelledby="cmp-outcomes">
             <h3 id="cmp-outcomes" className="cmp-subhead">Measured outcomes</h3>
             <MetricsTable rows={cmp.metrics} likeForLike={cmp.eligibility.like_for_like} />
-          </section>
-          <section className="col" aria-labelledby="cmp-equity">
-            <h3 id="cmp-equity" className="cmp-subhead">Equity, overlaid</h3>
-            {equity.error ? (
-              <ErrorBox error={equity.error} onRetry={equity.reload} />
-            ) : equity.data ? (
-              <EquityOverlay a={equity.data[0]} b={equity.data[1]} divergenceTs={first === null ? null : first.decision_ts} sameDataset={sameDataset} />
-            ) : (
-              <Spinner label="Loading both equity curves" />
-            )}
           </section>
           <section className="col" aria-labelledby="cmp-alignment">
             <h3 id="cmp-alignment" className="cmp-subhead">Order alignment</h3>
@@ -536,9 +569,12 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
           </p>
         </div>
       </Panel>
+      </div>
+      </MoreInfo>
     </>
   );
 }
+
 
 /**
  * The main assumptions of the run, each listed only when the server reported no configuration
@@ -707,6 +743,37 @@ function fmtMetricDelta(value: number | null, unit: string): string {
     default:
       return fmtSigned(value, 4);
   }
+}
+
+const CARD_KEYS = ["net_pnl", "max_drawdown", "fill_ratio_orders", "fees", "fill_count"];
+
+/** Up to four headline metrics as A / B cards with the server's delta (B minus A). */
+function MetricCards({ rows }: { rows: MetricRow[] }) {
+  const picked = CARD_KEYS.map((k) => rows.find((r) => r.key === k)).filter((r): r is MetricRow => r !== undefined).slice(0, 4);
+  const cards = picked.length > 0 ? picked : rows.slice(0, 4);
+  if (cards.length === 0) return null;
+  const tone = (row: MetricRow, v: number | null) => (row.key !== "net_pnl" || v === null || v === 0 ? "" : v > 0 ? " cmp-pos" : " cmp-neg");
+  return (
+    <div className="cmp-kpis">
+      {cards.map((row) => (
+        <div className="kpi" key={row.key}>
+          <div className="kpi-label" title={row.key}>{metricLabel(row)}</div>
+          <div className="cmp-kpi-ab">
+            <span>
+              <span className="cmp-tag">A</span> <span className={`tnum${tone(row, row.a)}`}>{fmtMetric(row.a, row.unit)}</span>
+            </span>
+            <span>
+              <span className="cmp-tag">B</span> <span className={`tnum${tone(row, row.b)}`}>{fmtMetric(row.b, row.unit)}</span>
+            </span>
+          </div>
+          <div className="kpi-sub">
+            Change <span className="tnum">{fmtMetricDelta(row.delta, row.unit)}</span>
+            {row.unit === "count" || row.unit === "ratio" ? null : <> {unitLabel(row.unit)}</>}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** Rows exactly as served: A, B and the server's delta (B - A); each flagged like-for-like or not. */

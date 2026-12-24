@@ -285,21 +285,21 @@ export function HeatmapView({ win, instrument, scale, cursor, follow, onCursor, 
         <button type="button" onClick={() => rendererRef.current?.resetView()} disabled={!zoomed}>
           Reset view
         </button>
-        <span className="mono dim small">
+        <span className="mono dim small detail-only">
           view <ClockText ns={Math.round(view[0])} /> {'\u2192'} <ClockText ns={Math.round(view[1])} /> (
           {fmtDuration(Math.round(view[1] - view[0]))} of {fmtDuration(total)} fetched)
         </span>
         <span className="spacer" />
-        <span className="dim small" id="heatmap-help">
+        <span className="dim small detail-only" id="heatmap-help">
           Wheel zooms time, drag pans, click places the cursor, double-click resets. With focus: <kbd>{'\u2190'}</kbd>{' '}
           <kbd>{'\u2192'}</kbd> pan, <kbd>+</kbd> <kbd>-</kbd> zoom, <kbd>0</kbd> reset.
         </span>
       </Toolbar>
       {stats && stats.ticksPerRow > 1 ? (
-        <Notice tag="MERGED ROWS" tone="info">
+        <div className="detail-only"><Notice tag="MERGED ROWS" tone="info">
           The price range of this window is tall: each drawn row merges {stats.ticksPerRow} price ticks and shows their
           summed quantity. The tooltip always reads exact per-tick values.
-        </Notice>
+        </Notice></div>
       ) : null}
       <div className="heatmap-wrap" ref={wrapRef}>
         <canvas

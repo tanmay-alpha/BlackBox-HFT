@@ -48,74 +48,55 @@ function delta(m: ScenarioMetric): string {
   }
 }
 
-/** Headline measures of the comparison table and the unit shown next to each label. */
-const STRIP: { key: string; unit: string }[] = [
-  { key: 'fill_count', unit: '' },
-  { key: 'fees', unit: 'quote' },
-  { key: 'net_pnl', unit: 'quote' },
-  { key: 'round_trip_ns', unit: 'median' },
+/** The headline figures of the two scenario cards, in plain words. */
+const CARD: { key: string; label: string; hint: string }[] = [
+  { key: 'fill_count', label: 'Fills', hint: 'times an order traded' },
+  { key: 'fees', label: 'Fees paid', hint: 'negative = rebate received' },
+  { key: 'net_pnl', label: 'Net P&L', hint: 'profit and loss after fees' },
+  { key: 'round_trip_ns', label: 'Round trip', hint: 'sent → answer, median' },
 ];
 
 /**
- * The compact comparison: fills, fees, net P&L and (when stored) the median round trip for both
- * scenarios and their difference (slow minus fast), one aligned column per measure, using the
- * same stored values and formatting as the full table. The difference is not marked good or bad.
+ * The two scenarios side by side, one card each: fills, fees, net P&L and (when stored) the
+ * median round trip, from the same stored values and formatting as the full results. The slower
+ * card carries the difference (slow minus fast) as a neutral chip; it is not marked good or bad.
  */
-export function ResultStrip({ story, names }: { story: LatencyStory; names: Record<ScenarioKey, string> }) {
+export function ScenarioCards({ story, names }: { story: LatencyStory; names: Record<ScenarioKey, string> }) {
   const rows = scenarioMetrics(story);
-  const cols = STRIP.flatMap(({ key, unit }) => {
-    const m = metric(rows, key);
-    const k = KEYS.find((x) => x.key === key);
-    return m && k ? [{ m, k, unit }] : [];
+  const figs = CARD.flatMap((c) => {
+    const m = metric(rows, c.key);
+    return m ? [{ c, m }] : [];
   });
   return (
-    <table className="ex-compare">
-      <caption className="visually-hidden">
-        Whole-run results, {names.fast} versus {names.slow}. Δ is {names.slow} minus {names.fast}; it is not marked good or bad.
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Order latency</th>
-          {cols.map(({ m, k, unit }) => (
-            <th key={m.key} scope="col" data-key={m.key} title={k.hint}>
-              {k.label.replace(' (median)', '')}
-              {unit ? <span className="ex-unit"> {unit}</span> : null}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {(['fast', 'slow'] as const).map((s) => (
-          <tr key={s}>
-            <th scope="row">
-              <span className={`ex-swatch ex-swatch-${s}`} aria-hidden="true" /> {names[s]}
-            </th>
-            {cols.map(({ m }) => (
-              <td key={m.key} className="ex-num" data-key={m.key}>
-                {value(m, m[s])}
-              </td>
+    <div className="ex-cards" role="group" aria-label={`Whole-run results, ${names.fast} versus ${names.slow}`}>
+      {(['fast', 'slow'] as const).map((s) => (
+        <section key={s} className="card ex-card" data-scenario={s} aria-label={`${names[s]} delay`}>
+          <p className="ex-card-head">
+            <span className={`ex-swatch ex-swatch-${s}`} aria-hidden="true" />
+            <span className="ex-card-name">{names[s]}</span>
+            <span className="muted">{s === 'fast' ? 'delay (fast)' : 'delay (slow)'}</span>
+          </p>
+          <dl className="ex-figs">
+            {figs.map(({ c, m }) => (
+              <div key={c.key} className="kpi ex-fig" data-key={c.key}>
+                <dt className="kpi-label">
+                  {c.label} <span className="ex-fig-hint">({c.hint})</span>
+                </dt>
+                <dd className="kpi-value ex-fig-value">
+                  {value(m, m[s])}
+                  {s === 'slow' && m.delta !== null ? (
+                    <span className="ex-delta" title={`${names.slow} minus ${names.fast}; not marked good or bad`}>
+                      {delta(m)} <span className="visually-hidden">compared with {names.fast}</span>
+                      <span aria-hidden="true"> vs {names.fast}</span>
+                    </span>
+                  ) : null}
+                </dd>
+              </div>
             ))}
-          </tr>
-        ))}
-        <tr className="ex-compare-delta">
-          <th scope="row" title={`Difference: ${names.slow} minus ${names.fast}`}>
-            Δ {names.slow} − {names.fast}
-          </th>
-          {cols.map(({ m }) => (
-            <td key={m.key} className="ex-num" data-key={m.key}>
-              {delta(m)}
-            </td>
-          ))}
-        </tr>
-      </tbody>
-      {cols.some(({ m }) => m.key === 'round_trip_ns') ? (
-        <tfoot className="ex-compare-hidden">
-          <tr>
-            <td colSpan={cols.length + 1}>Round trip (median) is hidden at this width; it is in the full results under step 1.</td>
-          </tr>
-        </tfoot>
-      ) : null}
-    </table>
+          </dl>
+        </section>
+      ))}
+    </div>
   );
 }
 

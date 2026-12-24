@@ -1,67 +1,226 @@
-/* Overview workspace (UI_DESIGN_SPEC.md §11.1). */
+/* All experiments (/experiments): experiment cards and the recent results list. */
 
-.ov-body {
+.ex-page {
   display: flex;
   flex-direction: column;
-  height: 100%;
-  min-height: 0;
+  gap: 32px;
 }
 
-.ov-body > .split {
-  flex: 1 1 auto;
-  min-height: 0;
-  height: auto;
+.ex-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.ov-status {
-  flex: none;
-  gap: var(--sp-2);
-  padding: var(--sp-2);
-  border-bottom: 1px solid var(--border-subtle);
+.ex-dataset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-1);
 }
 
-.ov-actions {
-  flex-wrap: nowrap;
-  gap: var(--sp-2);
+.ex-dataset select {
+  min-height: 40px;
+  max-width: 100%;
 }
 
-.ov-dataset {
-  flex-wrap: nowrap;
-  gap: var(--sp-2);
+.ex-demo {
+  margin: 0;
   font-size: var(--text-sm);
 }
 
-.ov-list {
+.ex-note {
   margin: 0;
-  padding-left: var(--sp-4);
+  color: var(--fg-1);
 }
 
-.ov-list > li {
+.ex-grid {
+  align-items: stretch;
+}
+
+.ex-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ex-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+}
+
+.ex-question {
+  margin: 0;
+  color: var(--fg-1);
+}
+
+.ex-answer {
+  margin: 0;
+  flex: 1 1 auto;
+}
+
+.ex-answer-lead {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+}
+
+.ex-results {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.ov-cmd {
+.ex-results li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ex-results li:last-child {
+  border-bottom: 0;
+}
+
+.ex-result-label {
+  min-width: 0;
+  color: var(--fg-1);
+}
+
+.ex-result-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ex-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ex-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+
+.ex-setup h3 {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  color: var(--fg-0);
+}
+
+.ex-setup p,
+.ex-setup ul,
+.ex-setup ol {
+  margin: 0;
+}
+
+.ex-setup ul,
+.ex-setup ol {
+  padding-left: 20px;
+}
+
+.ex-cmd {
   max-height: 220px;
+  overflow: auto;
   font-size: var(--text-2xs);
   line-height: var(--lh-2xs);
 }
 
-.ov-disclaimer {
-  color: var(--fg-1);
+.ex-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.ov-about {
-  gap: var(--sp-2);
-  padding-top: var(--sp-2);
-  border-top: 1px solid var(--border-subtle);
+.ex-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
 }
 
-.ov-bases {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--sp-2) var(--sp-3);
+.ex-section-head h2 {
   margin: 0;
-  color: var(--fg-1);
+  font-size: var(--text-lg);
+}
+
+.ex-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ex-recent > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ex-recent > li:last-child {
+  border-bottom: 0;
+}
+
+.ex-recent-link {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ex-recent-link:hover .ex-recent-title {
+  color: var(--accent);
+}
+
+.ex-recent-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ex-recent-title {
+  overflow-wrap: anywhere;
+  color: var(--fg-0);
+}
+
+.ex-recent-sub {
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.ex-recent-pnl {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ex-recent-more {
+  gap: 16px;
+  padding: 0 16px 12px;
   font-size: var(--text-sm);
-  line-height: var(--lh-sm);
+}
+
+html:not([data-detail='simple']) .ex-recent-more {
+  display: flex;
 }

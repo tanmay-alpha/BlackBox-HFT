@@ -8,10 +8,11 @@ import type { ReactNode } from 'react';
 
 import { DataTable, type Column } from '../../components/DataTable';
 import { fmtDuration, fmtInt, fmtStat } from '../../components/fmt';
-import { BasisBadge, ErrorBox, Notice, Panel, Spinner, useAsync } from '../../components/ui';
+import { BasisBadge, Notice, Panel, Spinner, useAsync } from '../../components/ui';
 import type { Basis } from '../../api/types';
 import { fmtValue } from '../risk/AnalyticsPanels';
 import { marketApi, type MarketComparison, type MarketMetrics, type MarketReport, type MetricPoint } from './api';
+import { MarketError } from './labels';
 import { MetricChart, type ChartLine } from './MetricChart';
 import { fmtPrice4, fmtShare, fmtShares, ratio, sampleAtOrBefore, shareImbalance } from './model';
 
@@ -301,13 +302,15 @@ export function MetricsTab({ datasetId, selected, onSelect }: { datasetId: strin
   return (
     <div className="mk-scroll">
       <div className="col mk-stack">
-        <Notice tag="Labels" tone="info">
+        <div className="detail-only">
+          <Notice tag="Labels" tone="info">
           <BasisBadge basis="observed" /> values are read off the reconstructed book and message stream;{' '}
           <BasisBadge basis="derived" /> values are arithmetic over them. Nothing here is modeled, and with synthetic data nothing describes a
           real market.
-        </Notice>
+          </Notice>
+        </div>
         {metrics.error ? (
-          <ErrorBox error={metrics.error} onRetry={metrics.reload} />
+          <MarketError error={metrics.error} onRetry={metrics.reload} />
         ) : !m ? (
           <Spinner label="Loading metric series" />
         ) : (
@@ -346,7 +349,7 @@ export function MetricsTab({ datasetId, selected, onSelect }: { datasetId: strin
           caption="What the order-level stream shows that a price-level (L2) view of the same book cannot."
         >
           {comparison.error ? (
-            <ErrorBox error={comparison.error} onRetry={comparison.reload} />
+            <MarketError error={comparison.error} onRetry={comparison.reload} />
           ) : !c ? (
             <Spinner label="Loading the L3/L2 comparison" />
           ) : (

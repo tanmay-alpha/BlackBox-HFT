@@ -46,7 +46,7 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
 
   // Execution Forensics of a demo run.
   await page.goto(`/forensics/${a.run_id}`);
-  await expect(page.getByText(a.run_id.slice(0, 12)).first()).toBeVisible();
+  await expect(page.getByText(/^This simulation (made|lost|broke even)/)).toBeVisible();
   await shot(page, '03-forensics-run');
 
   // Risk & Performance.
@@ -58,7 +58,7 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
   // Experiment Comparison: either a stored comparison or a locked "Create comparison".
   await page.goto(`/compare/pair?a=${a.run_id}&b=${b.run_id}`);
   await expect(page).toHaveURL(new RegExp(`a=${a.run_id}`));
-  await expect(page.getByText(a.run_id.slice(0, 12)).first()).toBeVisible();
+  await expect(page.getByText(/^This simulation (made|lost|broke even)/)).toBeVisible();
   await shot(page, '05-compare-pair');
 
   // Research report with its manifest.

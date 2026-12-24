@@ -145,6 +145,21 @@ export function answerSummary(story: LatencyStory): AnswerSummary {
   return { headline, gap: gapLine, split, fast: f, slow: s, identityHolds };
 }
 
+/** The experiment's question in plain words: "…reacts 50× slower?" from the two modeled latencies. */
+export function plainQuestion(story: LatencyStory | null): string {
+  const factor = story && story.fast.entryNs > 0 ? story.slow.entryNs / story.fast.entryNs : null;
+  const times = factor !== null && factor > 1 ? `${Number.isInteger(factor) ? factor : factor.toFixed(1)}× ` : 'more ';
+  return `What happens when a trading strategy reacts ${times}slower?`;
+}
+
+/** The one-sentence answer for a non-specialist; the same stored net results as `headline`. */
+export function plainAnswer(summary: AnswerSummary, names: Record<ScenarioKey, string>): string {
+  const { fast: f, slow: s } = summary;
+  const lead = f.net < 0 && s.net < 0 ? 'Both lose money: ' : f.net > 0 && s.net > 0 ? 'Both make money: ' : '';
+  const body = `the ${names.fast} version ${result(f.net)} and the ${names.slow} version ${result(s.net)}, after fees.`;
+  return lead ? lead + body : body.charAt(0).toUpperCase() + body.slice(1);
+}
+
 // ----- metrics table -----------------------------------------------------------------------
 
 export interface MetricPresentation {

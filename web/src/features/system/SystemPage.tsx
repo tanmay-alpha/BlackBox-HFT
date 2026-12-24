@@ -18,7 +18,8 @@ import { valueLabel } from '../../components/labels';
 import { useAccess } from '../../shell/access';
 import { useHealth } from '../../shell/health';
 import { paths } from '../../shell/paths';
-import { COMMIT_NOT_REPORTED, RESEARCH_BANNER, useNow, WORKER_MODE, workerHealth } from '../../shell/StatusBar';
+import { CONTRACT_VERSION } from '../../api/types';
+import { COMMIT_NOT_REPORTED, commitText, RESEARCH_BANNER, useNow, WORKER_MODE, workerHealth } from '../../shell/StatusBar';
 import { Workspace } from '../../shell/Workspace';
 import { fmtSeconds } from '../sim/JobViews';
 import './system.css';
@@ -462,6 +463,85 @@ function AboutTab() {
   );
 }
 
+/** The answer first: is the demo working, in one plain sentence, with the main facts below. */
+function HealthSummary() {
+  const h = useHealth();
+  const now = useNow();
+  const s = h.status;
+  const w = s ? workerHealth(s, h.checkedAt, now.getTime()) : null;
+  let tone: 'ok' | 'warn' | 'error' | 'neutral';
+  let title: string;
+  let text: string;
+  if (h.phase === 'connecting') {
+    tone = 'neutral';
+    title = 'Checking the demo server\u2026';
+    text = 'This takes a moment.';
+  } else if (h.phase === 'waking') {
+    tone = 'warn';
+    title = 'The demo server is waking up';
+    text = 'It sleeps after 15 minutes without visitors and takes about a minute to start. This page updates by itself.';
+  } else if (h.phase === 'unreachable') {
+    tone = 'error';
+    title = 'The demo server cannot be reached right now';
+    text = h.lastError ?? 'Try again in a minute.';
+  } else if (s?.status === 'draining') {
+    tone = 'warn';
+    title = 'The server is restarting';
+    text = 'It is finishing current work and takes no new jobs; stored results still open.';
+  } else if (w && (w.tone === 'warn' || w.tone === 'error')) {
+    tone = 'warn';
+    title = 'The site works, but new simulations are paused';
+    text = `Stored results open normally. Background worker: ${w.label}.`;
+  } else {
+    tone = 'ok';
+    title = 'Everything is working';
+    text = `The server answered${h.rttMs !== null ? ` in ${fmtInt(h.rttMs)} ms` : ''} and the background worker is ready for new simulations.`;
+  }
+  return (
+    <>
+      <header className="hero sys-hero">
+        <p className="hero-eyebrow">System status</p>
+        <h1 className="hero-title sys-title">
+          <span className={`sys-dot sys-dot-${tone}`} aria-hidden="true" />
+          {title}
+        </h1>
+        <p className="hero-lede">{text}</p>
+      </header>
+      {s && w ? (
+        <div className="kpi-row sys-kpis">
+          <div className="kpi">
+            <span className="kpi-label">Server</span>
+            <span className="kpi-value">{h.phase === 'ok' ? 'Online' : h.phase}</span>
+            <span className="kpi-sub">{h.rttMs !== null ? `${fmtInt(h.rttMs)} ms round trip` : DASH}</span>
+          </div>
+          <div className="kpi">
+            <span className="kpi-label">Simulation worker</span>
+            <span className="kpi-value">{s.worker.state}</span>
+            <span className="kpi-sub">{w.heartbeatAgeS === null ? 'no heartbeat yet' : `heartbeat ${fmtSeconds(w.heartbeatAgeS)} ago`}</span>
+          </div>
+          <div className="kpi">
+            <span className="kpi-label">Jobs waiting</span>
+            <span className="kpi-value">{fmtInt(w.queueDepth)}</span>
+            <span className="kpi-sub">{fmtInt(w.running)} running</span>
+          </div>
+          <div className="kpi">
+            <span className="kpi-label">Version</span>
+            <span className="kpi-value">{s.blackbox_version}</span>
+            <span className="kpi-sub mono">{commitText(s.git_sha)}</span>
+          </div>
+        </div>
+      ) : null}
+      {s ? (
+        <p className="sys-tech">
+          Contract v{s.contract_version}
+          {h.contractMismatch ? ` (this console expects v${CONTRACT_VERSION})` : ''} {'\u00b7'} engine {s.engine.name} {s.engine.version} {'\u00b7'}{' '}
+          {s.worker.busy} of {s.worker.slots} worker slots busy {'\u00b7'} {fmtInt(w?.queueDepth ?? s.queue.depth)} queued
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export default function SystemPage() {
   const [params, setParams] = useSearchParams();
   const tab = (TABS.find((t) => t.id === params.get('tab'))?.id ?? 'health') as Tab;
@@ -481,14 +561,20 @@ export default function SystemPage() {
     </nav>
   );
   return (
-    <Workspace context={tab} toolbar={toolbar} scroll>
-      {tab === 'health' ? <HealthTab /> : null}
-      {tab === 'queue' ? <QueueTab /> : null}
-      {tab === 'storage' ? <StorageTab /> : null}
-      {tab === 'access' ? <AccessTab /> : null}
-      {tab === 'datasets' ? <DatasetsTab /> : null}
-      {tab === 'events' ? <EventsTab /> : null}
-      {tab === 'about' ? <AboutTab /> : null}
+    <Workspace context={tab} toolbar={toolbar} scroll ownHeading>
+      <div className="page sys-page">
+        <HealthSummary />
+        <p className="note-sim">Simulated results on synthetic market data {'\u2014'} not real trading.</p>
+        <section aria-label="Details">
+          {tab === 'health' ? <HealthTab /> : null}
+          {tab === 'queue' ? <QueueTab /> : null}
+          {tab === 'storage' ? <StorageTab /> : null}
+          {tab === 'access' ? <AccessTab /> : null}
+          {tab === 'datasets' ? <DatasetsTab /> : null}
+          {tab === 'events' ? <EventsTab /> : null}
+          {tab === 'about' ? <AboutTab /> : null}
+        </section>
+      </div>
     </Workspace>
   );
 }
