@@ -3,6 +3,7 @@
 
 import type { DepthFrame, InstrumentMeta, OrderRecord } from '../../api/types';
 import { fmtPrice, fmtQty } from '../../components/fmt';
+import { useDetail } from '../../shell/settings';
 import { DepthLadder } from '../replay/DepthLadder';
 
 export interface TerminalLadderProps {
@@ -26,6 +27,7 @@ function OwnMarks({
   selected: number | null;
   onSelect: (id: number) => void;
 }) {
+  const detailed = useDetail() === 'detailed';
   if (orders.length === 0) return null;
   return (
     <span className="term-own">
@@ -39,10 +41,7 @@ function OwnMarks({
           onClick={() => onSelect(o.order_id)}
         >
           #{o.order_id}
-          <span className="detail-only">
-            {' '}
-            {o.side} {fmtQty(o.qty, inst)}
-          </span>
+          {detailed ? ` ${o.side} ${fmtQty(o.qty, inst)}` : null}
         </button>
       ))}
     </span>

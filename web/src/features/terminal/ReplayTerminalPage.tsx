@@ -110,6 +110,8 @@ const COMPACT_TOOLBAR_QUERY = '(min-width: 600px) and (max-width: 1679px)';
 /** Docked layouts below 960 px tall: the account moves to a bottom tab so the ladder gets the whole
  *  side column (PHASE31_UI_REVIEW R1). Below 960 px wide the panes stack and scroll instead. */
 const SHORT_DOCK_QUERY = '(min-width: 960px) and (max-height: 959px)';
+/** Short screens: the description folds into "How to read this" (the 1024×768 ladder keeps 8 rows). */
+const SHORT_VIEW_QUERY = '(max-height: 820px)';
 /** Panes of the phone layout (below 600 px), one at a time. */
 const PHONE_TABS = ['book', 'events', 'order'] as const;
 type PhoneTab = (typeof PHONE_TABS)[number];
@@ -318,6 +320,8 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   const demoTitles = useDemoTitles();
   const compact = useMediaQuery(COMPACT_TOOLBAR_QUERY);
   const shortDock = useMediaQuery(SHORT_DOCK_QUERY);
+  // Short screens (1024×768 and below) fold the description so the ladder keeps eight rows.
+  const shortView = useMediaQuery(SHORT_VIEW_QUERY);
   const bottomTab: BottomTab = tab === 'account' && !shortDock ? 'events' : tab;
   // The phone pane lives in the address (`pane`, replaced in place) so Back from a page this one
   // links to (Full forensics) reopens the pane the reader left.
@@ -811,9 +815,11 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         />
         <span className="book-cursor" title="Playback position, seconds from the start of the data">
           <span className="term-secs">{secondsLabel(cur)}</span>
-          <span className="detail-only">
-            <ClockText ns={cursor === null ? null : Math.round(cursor)} /> <span className="term-clock-tag">exch</span>
-          </span>
+          {detailed ? (
+            <span>
+              <ClockText ns={cursor === null ? null : Math.round(cursor)} /> <span className="term-clock-tag">exch</span>
+            </span>
+          ) : null}
         </span>
       </div>
       {/* Announced only: a visible spinner here re-wrapped the phone toolbar on every window load
@@ -893,15 +899,20 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
           {run.label ? <span title={run.label}>{runLabelText(run.label, demoTitles)}</span> : <span className="mono">{runId}</span>}
         </span>
       </h1>
-      {phone ? (
-        <details className="term-howto">
-          <summary>How to read this</summary>
-          <p className="term-lede">{lede}</p>
-        </details>
+      {phone || shortView ? (
+        <div className="term-intro-row">
+          <details className="term-howto">
+            <summary>How to read this</summary>
+            <p className="term-lede">{lede}</p>
+          </details>
+          <p className="note-sim term-note">Simulated results on synthetic market data {'\u2014'} not real trading.</p>
+        </div>
       ) : (
-        <p className="term-lede">{lede}</p>
+        <>
+          <p className="term-lede">{lede}</p>
+          <p className="note-sim term-note">Simulated results on synthetic market data {'\u2014'} not real trading.</p>
+        </>
       )}
-      <p className="note-sim term-note">Simulated results on synthetic market data {'\u2014'} not real trading.</p>
     </div>
   );
 
