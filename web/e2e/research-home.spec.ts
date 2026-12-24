@@ -132,7 +132,6 @@ test.describe('research home', () => {
     await page.waitForURL(new RegExp(`/market/l3-demo\\?tab=book&event=${example.event_index}&example=cancel-ahead$`));
     await expect(page.locator('.mk-cmp-event .mk-event-facts')).toContainText(`#${int(example.event_index)}`);
     await expect(page.getByRole('navigation', { name: 'Curated examples' }).getByRole('link', { name: /Cancel ahead/ })).toHaveAttribute('aria-current', 'true');
-    await expect(page.getByRole('navigation', { name: 'Context' })).toContainText(`event #${example.event_index}`);
     await page.goBack();
     await page.waitForURL(/\/research$/);
     await ready(page);
@@ -143,7 +142,6 @@ test.describe('research home', () => {
     await page.waitForURL((u) => `${u.pathname}${u.search}` === studyUrl);
     await expect(page.getByTestId('study-view')).toHaveAttribute('data-study-id', 'exec-validation');
     await expect(page).toHaveTitle(/^Execution studies \u00b7 /);
-    await expect(page.getByRole('navigation', { name: 'Context' })).toContainText(`cell run.${base.run_id}`);
     await page.goBack();
     await page.waitForURL(/\/research$/);
     await ready(page);

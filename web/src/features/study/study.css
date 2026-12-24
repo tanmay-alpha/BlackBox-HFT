@@ -703,6 +703,11 @@
     align-items: center;
     min-height: var(--h-touch);
   }
+
+  /* A target scrolled into view stops clear of the fixed phone status bar, so it is never half covered. */
+  .stc-pick {
+    scroll-margin-block: calc(var(--h-statusbar) + var(--sp-2));
+  }
 }
 
 /* ----- plain-language layer (simple view) -------------------------------------------------- */

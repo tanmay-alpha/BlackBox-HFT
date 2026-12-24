@@ -118,6 +118,8 @@ test.describe('queue model lab', () => {
     await expect(page.getByTestId('ql-headline')).toContainText(`${supported} of ${tested.length}`);
     await expect(page.getByTestId('ql-hyp-table')).toContainText('Nominal/exploratory decisions');
     await expect(page.getByTestId('ql-real-data')).toContainText('Quoted text, not data');
+    // The per-setting tables and the quoted real-data results sit behind a disclosure in the simple view.
+    await page.getByText('Per-setting decisions and the real-data results quoted from the paper').click();
     await expect(page.getByTestId('ql-real-data').getByRole('link')).toHaveAttribute('href', /QUEUE_SHADOW_EXPERIMENT\.md#7-hypothesis-outcomes$/);
     await expect(page.getByTestId('ql-real-data')).toContainText('Three clean out-of-sample acquisitions');
     await expect(page.getByTestId('ql-real-data')).toContainText('2019-01-30 and 2020-01-30');
@@ -247,6 +249,7 @@ test.describe('queue model lab', () => {
       ] as const) {
         await view.getByRole('tab', { name: tab }).click();
         await expect(view.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+        if (tab === 'Hypotheses') await page.getByText('Per-setting decisions and the real-data results quoted from the paper').click();
         await expect(page.getByTestId(testId)).toBeVisible();
         if (tab === 'Overview') {
           await expect(page.getByTestId('ql-interval-note')).toHaveText(artefact.interval_note);
