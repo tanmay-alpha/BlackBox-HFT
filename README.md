@@ -41,7 +41,10 @@ start ~1 minute after idle). Architecture and limits: [docs/DEPLOYMENT.md](docs/
 |---|---|
 | The replay engine (hftbacktest 0.9.4), the recorded tape of every simulated order, the accounting, the job queue, persistence and integrity checks | Every order, fill and P&L figure; queue position (L2 data cannot reveal it); latency; no market impact; hosted data is synthetic |
 
-**Project status.** Phases 6–11 are complete: production reliability and security, the research studio
+**Project status.** Phase 12 (December 2026) redesigned the console for newcomers: a new home page, five main
+places in the navigation, plain-language answers first with a Simple/Detailed switch, and one calm visual design.
+It also fixed a false "server busy" on the research page and updated serde_json and url for new security
+advisories ([docs/rebuild/PHASE12_RECORD.md](docs/rebuild/PHASE12_RECORD.md)). Phases 6–11 are complete: production reliability and security, the research studio
 (`/research`, `/studies`, `/queue-lab`, `/market`), memory under the 512 MB host limit (local fixture), database-free
 anonymous reads, three out-of-sample days for the queue experiment (the October result does not replicate) and a
 final audit of the API, worker, security, accessibility, research numbers, performance and docs. Current release,
@@ -74,20 +77,16 @@ audit findings and fixes: [docs/rebuild/PHASE11_AUDIT.md](docs/rebuild/PHASE11_A
 
 ## Screens
 
-All screenshots show the generated **synthetic** dataset; vendor market data is never published.
-Apart from the latency experiment, they were taken before the rebuild and show the earlier navigation shell
-(two-letter rail codes, inspector open); the current rail is labelled by section and the inspector starts closed.
-More current screenshots: [docs/rebuild/img/](docs/rebuild/img/). The Phase 3.1 responsiveness and accessibility
-pass (before/after at 360–1440 px) is recorded in [docs/rebuild/PHASE31_UI_REVIEW.md](docs/rebuild/PHASE31_UI_REVIEW.md).
+Production screenshots of the redesigned console (December 2026), all on the generated **synthetic** dataset;
+vendor market data is never published. Before/after shots and the review are in
+[docs/rebuild/PHASE12_RECORD.md](docs/rebuild/PHASE12_RECORD.md).
 
 | | |
 |---|---|
-| ![The public latency experiment at /: question, answer and P&L breakdown](docs/rebuild/img/final-1440-landing.webp) **Latency experiment (`/`)**: 1 ms versus 50 ms order latency, answer first. | ![Latency experiment: first divergence in the replay](docs/rebuild/img/final-1440-first-divergence.webp) **Latency experiment, first divergence**: the replay jumps to the first order whose timing differs. |
-| ![Order Book Replay: reconstructed book with the run's own resting orders and simulated fills](docs/screenshots/terminal.png) **Order Book Replay (with run)**: the book reconstructed from L2 updates, with the run's own orders and simulated fills on one playback clock. | ![Runs & Forensics: two-clock timeline, modeled queue position and explanation](docs/screenshots/forensics.png) **Runs & Forensics (order)**: why one order filled, on the strategy and exchange clocks, with its modeled queue position. |
-| ![Comparisons, Set: 1 ms versus 50 ms order latency](docs/screenshots/latency.png) **Comparisons (Set)**: the same strategy at 1 ms and 50 ms order latency, aligned decision by decision. | ![Comparisons, Pair](docs/screenshots/compare.png) **Comparisons (Pair)** |
-| ![Comparisons, Sweep](docs/screenshots/grid.png) **Comparisons (Sweep)**: every cell is one stored simulation. | ![Order Book Replay, market only: heatmap and depth ladder](docs/screenshots/replay.png) **Order Book Replay (market only)** |
-| ![Datasets: dataset identity and quality](docs/screenshots/datasets.png) **Datasets** | ![Runs & Forensics: run blotter, metrics and charts](docs/screenshots/run.png) **Runs & Forensics (run)** |
-| ![Strategy Lab](docs/screenshots/lab.png) **Strategy Lab** | |
+| ![Home: what BlackBox does and the headline 1 ms vs 50 ms result](docs/rebuild/img/p12-prod-home.webp) **Home (`/`)**: what the product does, the headline result and where to go next. | ![Latency experiment: two scenario cards, answer first](docs/rebuild/img/p12-prod-experiment.webp) **Latency experiment (`/experiment`)**: 1 ms versus 50 ms order latency, answer first, then three guided steps. |
+| ![Replay the market: order book over time with the strategy's orders and fills](docs/rebuild/img/p12-prod-replay.webp) **Replay the market**: the order book over time with the strategy's simulated orders and fills, a depth ladder and a plain event log. | ![Results: simulations grouped by experiment](docs/rebuild/img/p12-prod-results.webp) **Results**: every stored simulation, grouped by experiment, with net P&L and one-click comparisons. |
+| ![Run overview: the answer in one sentence, key figures and next steps](docs/rebuild/img/p12-prod-run.webp) **Run overview**: the answer in one sentence, then key figures, the equity curve and next steps. | ![Run a simulation: pick a starting point, adjust, run](docs/rebuild/img/p12-prod-lab.webp) **Run a simulation**: pick a starting point, adjust it if you like, run it with an API key. |
+| ![Home on a phone](docs/rebuild/img/p12-prod-home-390.webp) **Phone (390 px)** | |
 
 ## The flight recorder
 

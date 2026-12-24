@@ -4,6 +4,17 @@ Single source of truth for the current phase, decisions, infrastructure and next
 
 ## Current phase
 
+**Phase 12 released and verified (2026-12-24): clarity redesign.** Production = `main` `76c64c9` (frontend
+redesign, workbench compute limit, serde_json 1.0.157 / url 2.5.9 for RUSTSEC-2026-0649/0650/0659/0592). Image
+`ghcr.io/tanmay-alpha/blackbox-hft@sha256:d4300b9b6f0fa574b84dc0bc4576d959f2d554b15a7de58a407daab4728010d1`, Render
+deploy `dep-dcmhpkui0phs738ini1g`, no new migration (still through 0011), `/status` `git_sha=76c64c9…`. CI 8/8 green,
+smoke 8/8, production browser suite 17/17 incl. the keyed journey (job `01a2a84c-87da-72d1-804b-3ea1965129ef`, run
+`9773dfde30886a71`). Rollback: redeploy `sha256:631a8111…c52b` (`a24ccf9`). Record:
+[../rebuild/PHASE12_RECORD.md](../rebuild/PHASE12_RECORD.md); review:
+[../rebuild/PHASE12_UX_REVIEW.md](../rebuild/PHASE12_UX_REVIEW.md). The Render CLI token expired on 2026-12-12 and
+was renewed by device login for this deploy.
+
+Earlier:
 **Phases 6–11 complete and released (2026-11-19).** Production = `main` = `a24ccf9` (PRs #13, #14: Phase 11 final
 audit, [../rebuild/PHASE11_AUDIT.md](../rebuild/PHASE11_AUDIT.md)), after follow-ups `5fe8923` (PR #4), `36536d0`
 (PR #5), `18aed41` (PR #7) and `3ed53cd` (PR #9). Image

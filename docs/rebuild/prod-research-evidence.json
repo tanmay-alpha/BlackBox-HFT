@@ -1,25 +1,25 @@
 {
-  "started_at": "2026-11-19T09:58:59.877Z",
-  "backend_git_sha": "a24ccf976723abaddec082b82165b90453e63718",
-  "seed": 2026255256,
-  "job_id": "01a1f33e-ce13-7966-95b0-7b1839413274",
+  "started_at": "2026-12-24T13:45:13.327Z",
+  "backend_git_sha": "76c64c96e86e7fbdd85b6e7e30138df88bdf29d6",
+  "seed": 2026950191,
+  "job_id": "01a2a84c-87da-72d1-804b-3ea1965129ef",
   "ui_states": [
     {
       "state": "running",
-      "at_ms": 1876
+      "at_ms": 1799
     },
     {
       "state": "completed",
-      "at_ms": 8428
+      "at_ms": 8578
     }
   ],
-  "run_id": "299f836aa96bd57c",
+  "run_id": "9773dfde30886a71",
   "job": {
     "state": "completed",
     "attempt": 1,
-    "queued_at_ns": "1795082341861327000",
-    "started_at_ns": "1795082341973762000",
-    "finished_at_ns": "1795082348193797000",
+    "queued_at_ns": "1798119917479998000",
+    "started_at_ns": "1798119917551678000",
+    "finished_at_ns": "1798119924385807000",
     "progress": {
       "done": 1201,
       "tape_events": 0,
@@ -38,7 +38,7 @@
   },
   "comparison": {
     "status": 201,
-    "id": "01a1f33f-097a-7988-9b04-b950117a12db",
+    "id": "01a2a84c-bf1e-70d7-8ad9-f2ce56fa6bb9",
     "eligibility": {
       "aligned": true,
       "like_for_like": true,
@@ -57,5 +57,5 @@
   "anonymous_run_status": 404,
   "reauth_ok": true,
   "page_errors": [],
-  "finished_at": "2026-11-19T09:59:22.081Z"
+  "finished_at": "2026-12-24T13:45:34.952Z"
 }
