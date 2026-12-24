@@ -4,14 +4,19 @@ A market-microstructure and execution research laboratory. It replays Level-2 ma
 [HftBacktest](https://github.com/nkaz001/hftbacktest) engine, records the complete lifecycle of every simulated
 order, and answers: **why did the strategy behave differently when latency, queue position, fees or risk changed?**
 
-**Start at `/`: the public latency experiment** (no sign-in). One strategy at 1 ms and 50 ms order latency: the
-answer first (both runs lose; the 50 ms run loses less because it fills less and so pays less in fees, which is not
-evidence that slower is better), then the equity curves, the first divergence, the replayed book with both runs'
-orders, and each order's lifecycle in both scenarios. The console has five sections:
-**Explore** (Research home at `/research`, latency experiment at `/`, all experiments at `/experiments`) ·
-**Research Studio** (Strategy Lab, Jobs & Sweeps, Execution studies at `/studies`, Queue model lab at `/queue-lab`,
-Reports; submitting needs an API key) · **Market Lab** (Datasets, Order Book Replay, Market Data Workbench at
-`/market`) · **Execution Analysis** (Runs & Forensics, Comparisons, Risk & P&L) · **System** (worker, queue, readiness).
+**Start at `/`** (no sign-in). The home page explains in plain words what BlackBox does and shows the headline
+result live from the API: one strategy at 1 ms and 50 ms order latency. Both runs lose; the 50 ms run loses less
+because it fills less and so pays less in fees, which is not evidence that slower is better. The guided walkthrough
+is at `/experiment`: the answer first, then the first difference between the runs, the replayed book with both
+runs' orders, and each order's lifecycle in both scenarios.
+
+The navigation has five main places: **Home** (`/`), **Latency experiment** (`/experiment`), **Replay the market**
+(`/book`), **Run a simulation** (`/strategy`; running needs an API key) and **Results** (`/forensics`). **More
+tools** holds Research findings (`/research`), All experiments, Compare runs, Risk & P&L, Reports, Jobs & sweeps,
+Execution studies (`/studies`), the Queue model lab (`/queue-lab`), Datasets, the Market data workbench (`/market`)
+and System status. A **Simple | Detailed** switch in the top bar chooses how much detail the pages show. Simple
+(the default) leads with plain answers. Detailed adds evidence labels (source data, modeled, derived, unobservable),
+nanosecond clocks, hashes and method notes. Every page says that results are simulated.
 
 - **Event-complete replay.** Run timelines are cursor-paged and byte-bounded; a replay window is loaded completely
   or labelled incomplete, never silently capped.
@@ -53,13 +58,13 @@ audit findings and fixes: [docs/rebuild/PHASE11_AUDIT.md](docs/rebuild/PHASE11_A
 | Platform | axum `/api/v1` with a generated OpenAPI contract, Postgres job queue with leases, heartbeats and cancellation, content-addressed run bundles in Blob storage, scoped peppered API keys, audit log, metered storage, database-free anonymous reads |
 | Frontend | React + TypeScript console (Vercel) with deep-linkable replay, comparisons, sweeps and studies; keyboard and screen-reader audited; mobile CLS checked under throttling |
 | Operations | Render image deployed by digest, smoke and production browser suites, 512 MB memory budget held in a local fixture, secret scanning per commit, dependency audit |
-| Verification | 591 Rust tests, 321 Vitest tests, 100+ Playwright scenarios locally, production acceptance suite (16 tests including a keyed research journey) |
+| Verification | 593 Rust tests, 327 Vitest tests, 117 Playwright scenarios locally, production acceptance suite (16 tests including a keyed research journey) |
 
 ## What it does
 
 | Section | What you get |
 |---|---|
-| **Explore** | `/`: the latency experiment as one guided page: the question, the answer, a P&L breakdown (net = realized + unrealized − fees, checked against the stored values before it is shown), equity, the first divergence, the replay and order lifecycles, and the model assumptions in plain words. Scenario, order and time live in the URL, so deep links and Back keep them. `/experiments`: the catalogue of curated demo experiments. |
+| **Explore** | `/`: the home page (what BlackBox is and its headline result). `/experiment`: the latency experiment as one guided page: the question, the answer, a P&L breakdown (net = realized + unrealized − fees, checked against the stored values before it is shown), equity, the first divergence, the replay and order lifecycles, and the model assumptions in plain words. Scenario, order and time live in the URL, so deep links and Back keep them. `/experiments`: the catalogue of curated demo experiments. |
 | **Research Studio** | **Strategy Lab** in Guided mode (strategy, order size, latency and fees, each explained) or Advanced mode: a strategy (touch maker, Avellaneda-Stoikov, GLFT, imbalance taker, scripted) and every execution assumption (exchange and queue model, constant / jittered / log-normal / heavy-tailed latency with separate cancel legs, think time, fees, risk limits, seed). **Jobs & Sweeps**: submit as a background job and follow it through queued, running and completed, or cancel it; `/api/v1/sweeps` accepts `SweepSpec` grid, seeded random and seed-ensemble designs, with optional in-/out-of-sample partitions. **Reports**: exportable, with configuration fingerprint, dataset version hash, platform class and result hash. |
 | **Market Lab** | **Datasets**: dataset identity and a data-quality report per version. **Order Book Replay**: heatmap reconstructed from L2 updates, best bid/ask, trades, a depth ladder and microstructure metrics (spread, depth, imbalance, microprice, order-flow imbalance, realised volatility), with a run's own orders and fills on the same clock. |
 | **Market Data Workbench** | `/market`: an order-level (L3) view of a generated synthetic ITCH session (`l3-demo`): event timeline, the book with per-order queue position at any event, native L3 metrics and an L3-versus-L2 comparison of the same session. Hosted and anonymous access is synthetic only; private ITCH files are inspected locally with `blackbox market workbench`. [docs/research/MARKET_DATA_WORKBENCH.md](docs/research/MARKET_DATA_WORKBENCH.md), [L3_L2_VALIDATION.md](docs/research/L3_L2_VALIDATION.md). |
