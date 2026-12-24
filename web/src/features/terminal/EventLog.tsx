@@ -117,7 +117,7 @@ export function EventLog({ events, cursor, instrument, selectedOrder, onSelectOr
     header: 'Event',
     cell: (ev) => (
       <span className="term-ev">
-        <span>{eventTitle(ev)}</span> <span className="dim term-ev-summary">{eventSummary(ev, instrument)}</span>
+        <span>{eventTitle(ev)}</span> <span className="dim term-ev-summary">{eventSummary(ev, instrument, detailed)}</span>
       </span>
     ),
   };

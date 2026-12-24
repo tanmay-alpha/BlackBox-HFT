@@ -514,9 +514,9 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         (q === '' ||
           e.body.type.includes(q) ||
           eventTitle(e).toLowerCase().includes(q) ||
-          eventSummary(e, inst).toLowerCase().includes(q)),
+          eventSummary(e, inst, detailed).toLowerCase().includes(q)),
     );
-  }, [sortedEvents, typeFilter, orderFilterId, search, inst]);
+  }, [sortedEvents, typeFilter, orderFilterId, search, inst, detailed]);
 
   const hopBeyond = useCallback(
     (dir: 1 | -1, l: Loaded) => {
