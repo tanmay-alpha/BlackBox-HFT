@@ -28,7 +28,7 @@ interface Study {
   sensitivity_surfaces: { stratum: { regime: string }; rows: { queue_model: string; latency: string; metrics: Record<string, Metric> }[] }[];
 }
 
-/** The viewer's print of a net P&L point: 4 decimals, the 95% interval for seed means. */
+/** The viewer's print of a net P&L point in Detailed mode: 4 decimals, the 95% interval for seed means. */
 function point(m: Metric | undefined): string {
   const f = (v: number) => v.toFixed(4);
   if (m?.kind === 'deterministic_single') return f(m.value);
@@ -47,6 +47,9 @@ test('exec-validation: verified hash, matrix values from the artefact, a stored 
 
   await load(page, '/studies');
   await expect(page.getByRole('heading', { level: 1, name: 'Execution studies' })).toBeVisible();
+  // Simple mode (the default) rounds money to 2 decimals; Detailed shows the artefact's 4.
+  await page.locator('header.topbar').getByRole('group', { name: 'Detail level' }).getByRole('button', { name: 'Detailed' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-detail', 'detailed');
   await page.getByTestId('study-index').getByRole('link', { name: 'Execution model validation' }).click();
   await expect(page).toHaveURL(/\/studies\/exec-validation$/);
 
@@ -104,7 +107,7 @@ test('exec-validation: verified hash, matrix values from the artefact, a stored 
   // The heading names the run by its stored label, without the experiment id prefix.
   if (run.label) await expect(page.getByRole('heading', { level: 1 })).toContainText(run.label.replace(/^[a-z_]+: /, ''));
   await expect(page.locator(`a[href^="/forensics/${runId}/orders/"]`).first()).toBeVisible();
-  await expect(page.locator('.error-box')).toHaveCount(0);
+  await expect(page.locator('.error-box, .ex-error')).toHaveCount(0);
   await page.goBack();
   await expect(view).toBeVisible();
 });
