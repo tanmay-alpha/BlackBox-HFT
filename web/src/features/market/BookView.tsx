@@ -6,8 +6,9 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { fmtDuration, fmtInt } from '../../components/fmt';
-import { Badge, Empty, ErrorBox, Panel, Spinner, useAsync } from '../../components/ui';
+import { Badge, Empty, Panel, Spinner, useAsync } from '../../components/ui';
 import { marketApi, type BookLevel, type MarketBook, type MarketEvent } from './api';
+import { MarketError } from './labels';
 import { fmtPrice4, fmtSessionNs, fmtShares, listedOf, nsBetween, topOfBook } from './model';
 
 const LEVEL_CHOICES = [5, 10, 20];
@@ -220,7 +221,7 @@ export function RawBook({
   );
 
   let content: ReactNode;
-  if (book.error) content = <ErrorBox error={book.error} onRetry={book.reload} />;
+  if (book.error) content = <MarketError error={book.error} onRetry={book.reload} />;
   else if (!book.data) content = <Spinner label={`Reconstructing the book after event #${fmtInt(eventIndex)}`} />;
   else {
     const b = book.data;

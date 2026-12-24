@@ -1,7 +1,7 @@
 // Market Data Workbench, order book step (anonymous, synthetic demo): it opens on a curated
 // example instead of an early empty book, every curated example is linkable, all panes describe
 // the one selected source event, J/K step events, the raw tables stay in the expert view, and the
-// step fits 1440×900, 1024×768 and 390×844 with the synthetic provenance always visible. The
+// step fits 1440×900, 1024×768 and 390×844 with the synthetic label always visible. The
 // `browserHealth` fixture fails any story with a console error or unexpected HTTP error.
 
 import type { Page } from '@playwright/test';
@@ -115,7 +115,7 @@ for (const [width, height] of [
       const [, partial] = await examples(page);
       await page.goto(`${ROOT}?example=${partial.id}`);
       await ladderReady(page, partial.event_index);
-      await expect(page.getByText('synthetic \u2014 generated, not market data').first()).toBeVisible();
+      await expect(page.getByText('Synthetic \u2014 generated, not market data').first()).toBeVisible();
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       expect(overflow).toBeLessThanOrEqual(0);
       const ladder = await page.locator('.mk-ladder').boundingBox();
@@ -124,3 +124,12 @@ for (const [width, height] of [
     });
   });
 }
+
+test('the index answers what L3 adds over L2 and opens the book step of a dataset', async ({ page }) => {
+  await page.goto('/market');
+  await expect(page.getByRole('heading', { level: 1, name: 'See every order behind the price' })).toBeVisible();
+  await expect(page.getByText(/Level 3 \(L3\) shows every individual order/)).toBeVisible();
+  await page.getByRole('article').filter({ hasText: 'SYNTH' }).getByRole('link', { name: 'Open' }).click();
+  await expect(page).toHaveURL(/\/market\/l3-demo\?tab=book/);
+  await expect(page.locator('.mk-ladder')).toBeVisible();
+});

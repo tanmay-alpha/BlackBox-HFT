@@ -10,9 +10,10 @@ import type { ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { fmtInt } from '../../components/fmt';
-import { ErrorBox, Spinner, useAsync } from '../../components/ui';
+import { Spinner, useAsync } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { marketApi, type CuratedExample, type DepthLevel, type EventDetail } from './api';
+import { MarketError } from './labels';
 import {
   depthRows,
   depthScale,
@@ -395,7 +396,7 @@ export function EventCompare({
   );
 
   let body: ReactNode;
-  if (detail.error) body = <ErrorBox error={detail.error} onRetry={detail.reload} />;
+  if (detail.error) body = <MarketError error={detail.error} onRetry={detail.reload} />;
   else if (!d) body = <Spinner label={`Reconstructing the book around event #${fmtInt(eventIndex)}`} />;
   else {
     const obs = observability(d);
