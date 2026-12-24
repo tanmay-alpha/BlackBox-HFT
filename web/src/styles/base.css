@@ -1,9 +1,10 @@
 /*
- * Base elements, utilities, controls, badges and static tables. Token values only (tokens.css).
- * Rules (docs/rebuild/DESIGN_SYSTEM.md): 4 px spacing grid; 6 px controls / 8 px panels; no
- * gradients or glow. Inter carries prose and labels; JetBrains Mono only numbers, prices, times
- * and ids (`.mono`, `.num`, numeric cells). Hover and focus use the single interaction accent;
- * market/evidence colours retain their meaning.
+ * Base elements, utilities, controls, badges, static tables, states and the shared page classes
+ * (page, hero, card, KPI, call to action, simulated-results note, MoreInfo, detail mode).
+ * Token values only (tokens.css). 8 px spacing grid; 6 px controls, 12 px cards; soft borders and
+ * gentle elevation. Inter carries everything, numbers set tabular; JetBrains Mono only for code
+ * and identifiers (`.mono`, `code`). Hover and focus use the single accent; market and evidence
+ * colours keep their meaning.
  */
 
 *,
@@ -31,8 +32,11 @@ body {
   font-size: var(--text-sm);
   line-height: var(--lh-sm);
   font-weight: 400;
+  font-feature-settings: 'cv11', 'ss03';
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -43,6 +47,7 @@ h4 {
   font-weight: 600;
   font-size: var(--text-md);
   line-height: var(--lh-md);
+  letter-spacing: -0.01em;
 }
 
 h1 {
@@ -58,9 +63,11 @@ p {
 a {
   color: var(--accent);
   text-decoration: none;
+  text-underline-offset: 3px;
 }
 
 a:hover {
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 
@@ -69,24 +76,38 @@ samp,
 pre,
 kbd {
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: 0.92em;
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--bg-2);
+}
+
+pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
 }
 
 pre {
   margin: 0;
-  padding: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   overflow: auto;
   border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-2);
   background: var(--bg-0);
   white-space: pre;
 }
 
 kbd {
   display: inline-block;
-  min-width: 16px;
-  padding: 0 var(--sp-1);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-1);
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 5px;
   background: var(--bg-2);
   color: var(--fg-1);
   font-size: var(--text-2xs);
@@ -95,7 +116,7 @@ kbd {
 }
 
 hr {
-  margin: var(--sp-2) 0;
+  margin: var(--sp-4) 0;
   border: 0;
   border-top: 1px solid var(--border-subtle);
 }
@@ -116,19 +137,25 @@ dd {
 }
 
 ::selection {
-  background: var(--bg-selected);
+  background: var(--accent-line);
   color: var(--fg-0);
+}
+
+/* Thin, quiet scrollbars. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
 }
 
 /* ----- utilities ------------------------------------------------------------------------- */
 
-.mono,
-.num {
+.mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums slashed-zero;
 }
 
 .num {
+  font-variant-numeric: tabular-nums;
   text-align: right;
   white-space: nowrap;
 }
@@ -139,6 +166,10 @@ dd {
 
 .secondary {
   color: var(--fg-1);
+}
+
+.muted {
+  color: var(--fg-2);
 }
 
 .up {
@@ -169,20 +200,20 @@ dd {
 .col {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-3);
+  gap: var(--sp-4);
   min-width: 0;
 }
 
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-4);
 }
 
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--sp-3);
+  gap: var(--sp-4);
 }
 
 @media (max-width: 960px) {
@@ -214,9 +245,16 @@ dd {
 }
 
 .prose {
-  max-width: 100ch;
+  max-width: 72ch;
   font-size: var(--text-md);
   line-height: var(--lh-md);
+}
+
+.lede {
+  max-width: 68ch;
+  color: var(--fg-1);
+  font-size: 17px;
+  line-height: 28px;
 }
 
 /* Explanatory prose under a control or chart: Inter at body size, secondary colour. */
@@ -251,7 +289,354 @@ dd {
   padding: var(--sp-3);
 }
 
-/* ----- form controls (§6.8) -------------------------------------------------------------- */
+/* ----- detail level (settings.tsx, `data-detail` on <html>) ------------------------------- */
+
+/* Simple mode hides identifiers, method apparatus and evidence-basis badges (the legend that
+   explains them keeps its own). Detailed mode shows everything. */
+:root[data-detail='simple'] .detail-only,
+:root[data-detail='simple'] :is(.badge-observed, .badge-modeled, .badge-derived, .badge-unobservable):not(.basis-legend .badge) {
+  display: none;
+}
+
+/* Only in simple mode (the plain-language twin of a detail-only element). */
+:root[data-detail='detailed'] .simple-only {
+  display: none;
+}
+
+/* ----- MoreInfo: a quiet disclosure with a chevron ---------------------------------------- */
+
+.more-info {
+  min-width: 0;
+}
+
+.more-info > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 32px;
+  padding: var(--sp-1) var(--sp-2) var(--sp-1) 0;
+  border-radius: var(--radius-1);
+  color: var(--fg-1);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.more-info > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-info > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 4px 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.more-info[open] > summary::before {
+  transform: rotate(45deg) translate(-2px, -1px);
+}
+
+.more-info > summary:hover {
+  color: var(--fg-0);
+}
+
+.more-info[open] > summary {
+  margin-bottom: var(--sp-2);
+}
+
+.more-info-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0 var(--sp-2) var(--sp-5);
+  border-left: 1px solid var(--border);
+  margin-left: 5px;
+  color: var(--fg-1);
+}
+
+/* ----- page layout (shared by every scrolling page) ---------------------------------------- */
+
+.page,
+.page-narrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-10) var(--sp-8) var(--sp-16);
+}
+
+.page-narrow {
+  max-width: 880px;
+}
+
+.page > section,
+.page-narrow > section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.section-title {
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+@media (max-width: 599px) {
+  .page,
+  .page-narrow {
+    gap: var(--sp-6);
+    padding: var(--sp-6) var(--sp-4) var(--sp-10);
+  }
+}
+
+/* ----- hero ------------------------------------------------------------------------------ */
+
+.hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-4);
+  padding: var(--sp-6) 0 var(--sp-2);
+}
+
+.hero-eyebrow {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--lh-sm);
+  letter-spacing: 0.01em;
+}
+
+.hero-title {
+  max-width: 22ch;
+  color: var(--fg-0);
+  font-size: var(--text-3xl);
+  line-height: var(--lh-3xl);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.hero-lede {
+  max-width: 62ch;
+  color: var(--fg-1);
+  font-size: var(--text-lg);
+  line-height: 28px;
+  text-wrap: pretty;
+}
+
+.hero .row {
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+@media (max-width: 599px) {
+  .hero {
+    padding-top: var(--sp-2);
+  }
+
+  .hero-title {
+    font-size: 30px;
+    line-height: 38px;
+  }
+
+  .hero-lede {
+    font-size: var(--text-md);
+    line-height: var(--lh-md);
+  }
+}
+
+/* ----- cards ----------------------------------------------------------------------------- */
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+  padding: var(--sp-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-1);
+  box-shadow: var(--shadow-1);
+}
+
+.card > h2,
+.card > h3 {
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+
+/* A whole card as a link: lifts on hover, keeps its text colours. */
+.card-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: var(--sp-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-1);
+  box-shadow: var(--shadow-1);
+  color: var(--fg-1);
+  text-decoration: none;
+  transition:
+    transform var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+
+.card-link :is(h2, h3, strong) {
+  color: var(--fg-0);
+}
+
+.card-link:hover {
+  border-color: var(--accent-line);
+  background: var(--bg-2);
+  box-shadow: var(--shadow-2);
+  color: var(--fg-1);
+  text-decoration: none;
+  transform: translateY(-2px);
+}
+
+.card-link:focus-visible {
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-link:hover {
+    transform: none;
+  }
+}
+
+/* ----- KPI figures ----------------------------------------------------------------------- */
+
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: var(--sp-4);
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 0;
+  padding: var(--sp-5) var(--sp-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--bg-1);
+}
+
+.kpi-label {
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.kpi-value {
+  color: var(--fg-0);
+  font-size: var(--text-2xl);
+  line-height: var(--lh-2xl);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.kpi-sub {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+/* ----- calls to action ------------------------------------------------------------------- */
+
+.cta,
+.cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 48px;
+  padding: 0 var(--sp-6);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-2);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: var(--lh-md);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow-1);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
+}
+
+.cta:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+  color: var(--on-accent);
+  text-decoration: none;
+}
+
+.cta-secondary {
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--fg-0);
+  box-shadow: none;
+}
+
+.cta-secondary:hover {
+  border-color: var(--fg-2);
+  background: var(--bg-2);
+  color: var(--fg-0);
+  text-decoration: none;
+}
+
+/* ----- the one simulated-results note ----------------------------------------------------- */
+
+.note-sim {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.note-sim::before {
+  content: '';
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+/* ----- form controls --------------------------------------------------------------------- */
 
 input,
 select,
@@ -264,41 +649,57 @@ button {
 input[type='text'],
 input[type='number'],
 input[type='search'],
+input[type='password'],
 input:not([type]),
 select,
 textarea {
   min-height: var(--h-control);
-  padding: 0 var(--sp-2);
+  padding: 0 var(--sp-3);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-1);
   background: var(--bg-0);
   color: var(--fg-0);
   font-size: var(--text-sm);
   line-height: var(--lh-sm);
+  transition:
+    border-color var(--dur-fast) var(--ease),
+    box-shadow var(--dur-fast) var(--ease);
+}
+
+select {
+  padding-right: var(--sp-2);
+  cursor: pointer;
 }
 
 textarea {
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   font-family: var(--font-mono);
   resize: vertical;
+}
+
+::placeholder {
+  color: var(--fg-2);
+  opacity: 1;
 }
 
 input[inputmode='decimal'],
 input[inputmode='numeric'],
 input[type='number'] {
-  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 input:hover,
 select:hover,
 textarea:hover {
-  border-color: var(--fg-2);
+  border-color: var(--border-strong);
 }
 
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
   border-color: var(--accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-weak);
 }
 
 input[aria-invalid='true'],
@@ -317,8 +718,8 @@ textarea:disabled {
 
 input[type='checkbox'],
 input[type='radio'] {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   margin: 0;
   accent-color: var(--accent);
 }
@@ -331,6 +732,9 @@ label {
   color: var(--fg-1);
 }
 
+/* Buttons: default = secondary; `.btn-primary` is the one solid accent fill on a view; ghost is
+   chrome-less (toolbars, panel actions); danger is outlined and never filled. Sizes: `.btn-sm`,
+   default, `.btn-lg`. */
 button,
 .btn {
   display: inline-flex;
@@ -338,23 +742,28 @@ button,
   justify-content: center;
   gap: var(--sp-2);
   min-height: var(--h-control);
-  padding: var(--sp-1) var(--sp-3);
+  padding: 0 var(--sp-4);
   border: 1px solid var(--border-control);
   border-radius: var(--radius-1);
   background: var(--bg-2);
   color: var(--fg-0);
   font-size: var(--text-sm);
+  font-weight: 500;
   line-height: var(--lh-sm);
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+  transition:
+    background-color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease),
+    color var(--dur-fast) var(--ease);
 }
 
 button:hover,
 .btn:hover {
   border-color: var(--border-strong);
   background: var(--bg-3);
+  color: var(--fg-0);
   text-decoration: none;
 }
 
@@ -374,8 +783,6 @@ button:disabled {
   color: var(--fg-disabled);
 }
 
-/* Button variants: default = secondary; primary is the one solid accent fill on a view;
-   ghost is chrome-less (toolbars, panel actions); danger is outlined and never filled. */
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
@@ -393,7 +800,12 @@ button:disabled {
 .btn-primary[aria-disabled='true'] {
   background: var(--bg-2);
   border-color: var(--border);
-  font-weight: 400;
+  color: var(--fg-1);
+  font-weight: 500;
+}
+
+.btn-secondary {
+  background: var(--bg-2);
 }
 
 .btn-ghost {
@@ -409,13 +821,28 @@ button:disabled {
 }
 
 .btn-danger {
-  border-color: color-mix(in srgb, var(--error) 60%, var(--border-control));
+  border-color: color-mix(in srgb, var(--error) 50%, transparent);
   color: var(--error);
 }
 
 .btn-danger:hover {
   border-color: var(--error);
   background: var(--error-weak);
+  color: var(--error);
+}
+
+.btn-sm {
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+.btn-lg {
+  min-height: 44px;
+  padding: 0 var(--sp-5);
+  border-radius: var(--radius-2);
+  font-size: var(--text-md);
 }
 
 .btn-link {
@@ -424,9 +851,13 @@ button:disabled {
   border: 0;
   background: none;
   color: var(--accent);
+  font-weight: 400;
 }
 
 .btn-link:hover {
+  border: 0;
+  background: none;
+  color: var(--accent-hover);
   text-decoration: underline;
 }
 
@@ -435,17 +866,17 @@ button:disabled {
   padding: 0;
 }
 
-/* Toggle state: an accent outline and tint, distinct from the solid primary action. */
+/* Toggle state: an accent tint, distinct from the solid primary action. */
 button[aria-pressed='true'] {
-  background: var(--bg-selected);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--accent-weak);
+  border-color: var(--accent-line);
+  color: var(--accent-hover);
 }
 
 .field {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
+  gap: 6px;
   min-width: 0;
 }
 
@@ -456,12 +887,13 @@ button[aria-pressed='true'] {
   gap: var(--sp-1) var(--sp-2);
   color: var(--fg-1);
   font-size: var(--text-sm);
+  font-weight: 500;
 }
 
 .field .field-unit {
   color: var(--fg-2);
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
+  font-weight: 400;
 }
 
 .field .field-help {
@@ -480,7 +912,7 @@ button[aria-pressed='true'] {
 .field .field-control {
   display: flex;
   align-items: center;
-  gap: var(--sp-1);
+  gap: var(--sp-2);
   min-width: 0;
 }
 
@@ -492,18 +924,16 @@ button[aria-pressed='true'] {
 
 fieldset {
   margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-0);
+  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-2);
 }
 
 legend {
-  padding: 0 var(--sp-1);
+  padding: 0 var(--sp-2);
   color: var(--fg-1);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
 }
 
 details > summary {
@@ -519,56 +949,57 @@ details[open] > summary {
   margin-bottom: var(--sp-2);
 }
 
-/* ----- badges (§6.6) --------------------------------------------------------------------- */
+/* ----- badges ---------------------------------------------------------------------------- */
 
-/* Badges: short uppercase labels in Inter. Evidence bases differ by border style, not colour only. */
+/* Badges: small sentence-case labels on a faint tint. Evidence bases differ by border style, not
+   colour only; simple mode hides them (detail level above). */
 .badge {
   display: inline-flex;
   align-items: center;
-  min-height: 20px;
-  padding: 1px 6px;
+  gap: 4px;
+  min-height: 22px;
+  padding: 1px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-1);
   background: var(--bg-2);
   color: var(--fg-1);
   font-family: var(--font-sans);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: 500;
   line-height: var(--lh-2xs);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  letter-spacing: 0;
   white-space: nowrap;
   vertical-align: middle;
 }
 
 .badge-observed {
   color: var(--observed);
-  border: 1px solid color-mix(in srgb, var(--observed) 45%, var(--border-subtle));
+  border: 1px solid color-mix(in srgb, var(--observed) 40%, transparent);
 }
 
 .badge-modeled {
   color: var(--modeled);
-  border: 1px dashed color-mix(in srgb, var(--modeled) 45%, var(--border-subtle));
+  border: 1px dashed color-mix(in srgb, var(--modeled) 50%, transparent);
 }
 
 .badge-derived {
   color: var(--derived);
-  border: 3px double color-mix(in srgb, var(--derived) 55%, var(--border-subtle));
+  border: 3px double color-mix(in srgb, var(--derived) 50%, transparent);
 }
 
 .badge-unobservable {
   color: var(--unobservable);
-  border: 1px dotted color-mix(in srgb, var(--unobservable) 55%, var(--border-subtle));
+  border: 1px dotted color-mix(in srgb, var(--unobservable) 55%, transparent);
 }
 
 .badge-engine {
   color: var(--fg-0);
-  border-color: var(--border-control);
+  border-color: var(--border-strong);
 }
 
 .badge-strategy {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border-subtle));
+  color: var(--accent-hover);
+  border-color: var(--accent-line);
 }
 
 .badge-recorder {
@@ -578,27 +1009,27 @@ details[open] > summary {
 
 .badge-buy {
   color: var(--bid);
-  border-color: color-mix(in srgb, var(--bid) 45%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--bid) 40%, transparent);
 }
 
 .badge-sell {
   color: var(--ask);
-  border-color: color-mix(in srgb, var(--ask) 45%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--ask) 40%, transparent);
 }
 
 .badge-ok {
   color: var(--ok);
-  border-color: color-mix(in srgb, var(--ok) 45%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--ok) 40%, transparent);
 }
 
 .badge-warn {
   color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 45%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
 }
 
 .badge-error {
   color: var(--error);
-  border-color: color-mix(in srgb, var(--error) 45%, var(--border-subtle));
+  border-color: color-mix(in srgb, var(--error) 40%, transparent);
 }
 
 .badge-neutral {
@@ -606,27 +1037,27 @@ details[open] > summary {
   border-color: var(--border-strong);
 }
 
-/* Status pill: text + a CSS-drawn 8 px shape so state never depends on colour (§6.6). */
+/* Status pill: text + a CSS-drawn shape so state never depends on colour. */
 .pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 20px;
-  padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, currentColor 35%, var(--border-subtle));
-  border-radius: var(--radius-1);
+  min-height: 22px;
+  padding: 1px 10px 1px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: var(--radius-full);
   font-family: var(--font-sans);
-  font-size: var(--text-2xs);
-  font-weight: 600;
+  font-size: var(--text-xs);
+  font-weight: 500;
   line-height: var(--lh-2xs);
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
 .pill::before {
   content: '';
   display: inline-block;
+  flex: none;
   width: 8px;
   height: 8px;
   box-sizing: border-box;
@@ -637,6 +1068,7 @@ details[open] > summary {
 }
 
 .pill-ok::before {
+  border-radius: 2px;
   background: currentColor;
 }
 
@@ -668,10 +1100,11 @@ details[open] > summary {
 
 .pill-neutral::before {
   border: 1px solid currentColor;
+  border-radius: 2px;
 }
 
 .pill-info {
-  color: var(--accent);
+  color: var(--accent-hover);
 }
 
 .pill-info::before {
@@ -679,15 +1112,13 @@ details[open] > summary {
   background: currentColor;
 }
 
-/* ----- KPI strip (§6.2) ------------------------------------------------------------------ */
+/* ----- KPI strip (Stat) ------------------------------------------------------------------ */
 
-/* Figures wrap onto further rows rather than scroll sideways: a strip that scrolled hid its last
-   figures with no sign that more existed (PHASE31 visual audit item 9). */
+/* Figures wrap onto further rows rather than scroll sideways. */
 .stats {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
-  gap: 0 var(--sp-2);
-  background: var(--bg-1);
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sp-2);
 }
 
 .stat {
@@ -697,10 +1128,8 @@ details[open] > summary {
   gap: var(--sp-1);
   min-width: 0;
   padding: var(--sp-4);
-}
-
-.stat:last-child {
-  border-right: 0;
+  border-radius: var(--radius-2);
+  background: var(--bg-2);
 }
 
 .stat-label {
@@ -711,11 +1140,11 @@ details[open] > summary {
 
 .stat-value {
   color: var(--fg-0);
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums slashed-zero;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-xl);
+  font-weight: 600;
   line-height: var(--lh-xl);
-  letter-spacing: -0.04em;
+  letter-spacing: -0.025em;
   overflow-wrap: anywhere;
 }
 
@@ -741,7 +1170,7 @@ details[open] > summary {
 }
 
 .table caption {
-  padding: var(--sp-1) var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
   color: var(--fg-2);
   font-size: var(--text-xs);
   text-align: left;
@@ -750,7 +1179,7 @@ details[open] > summary {
 .table th,
 .table td {
   height: var(--h-row);
-  padding: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4);
   border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: middle;
@@ -774,6 +1203,10 @@ details[open] > summary {
   font-weight: 400;
 }
 
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
 .table tbody tr:hover > * {
   background: var(--bg-2);
 }
@@ -781,11 +1214,6 @@ details[open] > summary {
 .table .num,
 .table th.num {
   text-align: right;
-}
-
-/* Column labels are prose even over numeric columns. */
-.table thead th.num {
-  font-family: var(--font-sans);
 }
 
 .table td.wrap,
@@ -810,41 +1238,77 @@ details[open] > summary {
 .kv {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--sp-2) var(--sp-4);
+  gap: var(--sp-2) var(--sp-6);
   margin: 0;
   font-size: var(--text-sm);
 }
 
 .kv > dt {
-  color: var(--fg-1);
+  color: var(--fg-2);
 }
 
-/* Values are Inter by default; numbers, times and ids opt into mono with `.mono` (on the dd or a span). */
+/* Values are Inter; identifiers opt into mono with `.mono` (on the dd or a span). */
 .kv > dd {
   overflow-wrap: anywhere;
 }
 
-/* ----- states (§6.9) and notices (§6.10) ------------------------------------------------- */
+/* ----- states: loading, waking, error, empty; notices -------------------------------------- */
 
 .spinner {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-2) var(--sp-3);
+  color: var(--fg-1);
+}
+
+/* A small ring that turns (static under reduced motion). */
+.spinner-ring {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-strong);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner-ring {
+    animation: none;
+  }
+}
+
+.spinner-elapsed {
   color: var(--fg-2);
 }
 
+/* While the free host wakes: a friendly line on its own row under the label. */
+.spinner-waking {
+  flex-basis: 100%;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
 .state-line {
-  padding: var(--sp-2);
+  padding: var(--sp-4);
   color: var(--fg-2);
 }
 
 .error-box {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-1);
-  padding: var(--sp-2);
-  border-left: 1px solid var(--error);
-  background: var(--bg-1);
+  gap: var(--sp-2);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--error) 6%, var(--bg-1));
 }
 
 .error-box-head {
@@ -852,24 +1316,54 @@ details[open] > summary {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--sp-2);
-  color: var(--error);
+  color: var(--fg-0);
+  font-size: var(--text-md);
   font-weight: 600;
 }
 
+.error-box-head::before {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+}
+
 .error-box-message {
-  color: var(--fg-0);
+  color: var(--fg-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .error-box-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sp-2);
+  margin-top: var(--sp-1);
+}
+
+.error-box-tech {
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+}
+
+.error-box-tech > summary {
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+}
+
+.error-box-code {
+  margin: 0 0 var(--sp-1);
+  color: var(--fg-1);
 }
 
 .empty {
-  padding: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-card);
   color: var(--fg-2);
+  text-align: center;
 }
 
 .empty > * + * {
@@ -882,29 +1376,31 @@ details[open] > summary {
   align-items: baseline;
   gap: var(--sp-1) var(--sp-2);
   min-height: var(--h-control);
-  padding: var(--sp-1) var(--sp-2);
-  border-left: 2px solid var(--warn);
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--warn) 22%, transparent);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-1);
   background: var(--bg-1);
   font-size: var(--text-sm);
 }
 
 .notice-tag {
   color: var(--warn);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: var(--track-caps);
-  text-transform: uppercase;
 }
 
 .notice-info {
+  border-color: var(--accent-line);
   border-left-color: var(--accent);
 }
 
 .notice-info > .notice-tag {
-  color: var(--accent);
+  color: var(--accent-hover);
 }
 
 .notice-modeled {
+  border-color: color-mix(in srgb, var(--modeled) 22%, transparent);
   border-left-color: var(--modeled);
 }
 
@@ -913,6 +1409,7 @@ details[open] > summary {
 }
 
 .notice-error {
+  border-color: color-mix(in srgb, var(--error) 22%, transparent);
   border-left-color: var(--error);
 }
 
@@ -925,7 +1422,7 @@ details[open] > summary {
 .basis-legend {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -936,7 +1433,7 @@ details[open] > summary {
   display: grid;
   grid-template-columns: 112px minmax(0, 1fr);
   align-items: baseline;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 
 .json-block {
@@ -944,7 +1441,7 @@ details[open] > summary {
   tab-size: 2;
 }
 
-/* ----- touch hit regions (PHASE31_UI_REVIEW R2) ------------------------------------------- */
+/* ----- touch hit regions ----------------------------------------------------------------- */
 
 /* On touch screens every stand-alone text action gets a 44 × 44 px target without growing its
    text: an invisible frame centred on the element (a pseudo-element hit-tests as its element).
@@ -955,7 +1452,7 @@ details[open] > summary {
   .btn-link,
   td a,
   th a,
-  .row > a:not(.btn),
+  .row > a:not(.btn, .cta, .cta-secondary),
   dd > a:only-child,
   .chart-credit > a,
   .risk-compare-links a,
@@ -973,7 +1470,7 @@ details[open] > summary {
   .btn-link::after,
   td a::after,
   th a::after,
-  .row > a:not(.btn)::after,
+  .row > a:not(.btn, .cta, .cta-secondary)::after,
   dd > a:only-child::after,
   .chart-credit > a::after,
   .risk-compare-links a::after,
@@ -995,7 +1492,7 @@ details[open] > summary {
   }
 
   /* Rows of text links: enough space that neighbouring frames never overlap. */
-  .row:has(> a:not(.btn)) {
+  .row:has(> a:not(.btn, .cta, .cta-secondary)) {
     gap: var(--sp-6) var(--sp-4);
   }
 
@@ -1005,7 +1502,8 @@ details[open] > summary {
     align-items: center;
   }
 
-  details > summary {
+  details > summary,
+  .more-info > summary {
     min-height: var(--h-touch);
     padding-block: calc((var(--h-touch) - var(--lh-sm)) / 2);
   }

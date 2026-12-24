@@ -64,7 +64,7 @@ export function CommandPalette({ open, onClose, commands }: { open: boolean; onC
 
   const items = useMemo<Item[]>(() => {
     const all: Item[] = [
-      ...WORKSPACES.map((w) => ({ id: `ws-${w.id}`, group: 'Workspaces', label: w.name, hint: `g ${w.chord}`, run: go(w.path) })),
+      ...WORKSPACES.map((w) => ({ id: `ws-${w.id}`, group: 'Go to', label: w.name, hint: `${w.blurb} \u00b7 g ${w.chord}`, run: go(w.path) })),
       ...datasets.map((d) => ({ id: `ds-${d.id}`, group: 'Datasets', label: d.id, hint: `${d.kind} ${d.title}`, run: go(paths.dataset(d.id)) })),
       ...runs.map((r) => ({
         id: `run-${r.run_id}`,

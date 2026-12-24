@@ -115,8 +115,15 @@ export function WorkspaceLoading() {
     <div className="ws" aria-busy="true">
       <div className="toolbar ws-toolbar" aria-hidden="true" />
       <div className="ws-body">
-        <div className="state-line">
-          <Spinner label="Loading workspace" />
+        <div className="ws-loading">
+          <Spinner label="Loading page" />
+          <div className="skeleton skeleton-title" aria-hidden="true" />
+          <div className="skeleton skeleton-line" aria-hidden="true" />
+          <div className="skeleton-grid" aria-hidden="true">
+            <div className="skeleton skeleton-card" />
+            <div className="skeleton skeleton-card" />
+            <div className="skeleton skeleton-card" />
+          </div>
         </div>
       </div>
     </div>
