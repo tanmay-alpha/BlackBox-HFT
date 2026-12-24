@@ -1,0 +1,123 @@
+/* Replay chooser (/book): dataset and run cards. */
+
+.book-index {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-8);
+}
+
+.book-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.book-section h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+  font-weight: 600;
+}
+
+.book-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-height: 160px;
+  text-decoration: none;
+  color: var(--fg-0);
+}
+
+.book-card-kicker {
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  color: var(--fg-2);
+}
+
+.book-card-title {
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+  font-weight: 600;
+}
+
+.book-card-sub {
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.book-card-go {
+  margin-top: auto;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.book-table {
+  margin-top: var(--sp-3);
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* Card look scoped to this page (the shared .card/.card-grid may refine it). */
+.book-index .card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--sp-4);
+}
+
+.book-index .book-card {
+  padding: var(--sp-5);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  transition: transform 120ms ease, border-color 120ms ease;
+}
+
+.book-index .book-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-2px);
+}
+
+.book-index .book-card:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.book-index .hero-title {
+  margin: 0;
+  font-size: 32px;
+  line-height: 40px;
+}
+
+.book-index .hero-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+
+.book-index .hero-lede {
+  max-width: 70ch;
+  color: var(--fg-1);
+  font-size: var(--text-md);
+  line-height: var(--lh-md);
+}
+
+.book-index .note-sim {
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.book-index {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-6);
+}
+
+@media (max-width: 599px) {
+  .book-index {
+    padding: var(--sp-6) var(--sp-4);
+  }
+}

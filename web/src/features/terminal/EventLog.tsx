@@ -5,12 +5,45 @@ import type { ReactNode } from 'react';
 import type { FlightEvent, InstrumentMeta } from '../../api/types';
 import { DataTable } from '../../components/DataTable';
 import type { Column } from '../../components/DataTable';
-import { fmtInt } from '../../components/fmt';
+import { fmtInt, fmtPrice, fmtQty } from '../../components/fmt';
 import { usePhone } from '../../components/PaneTabs';
 import { Toolbar } from '../../components/Toolbar';
 import { Badge, ClockText } from '../../components/ui';
+import { useDetail } from '../../shell/settings';
 import { eventSummary, eventTitle } from '../forensics/eventFormat';
 import { lastEventAtOrBefore } from './timelinePaging';
+
+/** Seconds after the dataset origin, to the millisecond (`0.100 s`). */
+export function secondsLabel(ns: number): string {
+  return `${(ns / 1e9).toFixed(3)} s`;
+}
+
+/** One plain sentence for an event (the simple event log). */
+export function eventSentence(ev: FlightEvent, inst: InstrumentMeta): string {
+  const b = ev.body;
+  switch (b.type) {
+    case 'order_intent':
+      return `Strategy placed a ${b.side} order for ${fmtQty(b.qty, inst)} at ${fmtPrice(b.price_tick, inst)}`;
+    case 'cancel_intent':
+      return 'Strategy decided to cancel its order';
+    case 'exch_queued':
+      return 'The order joined the queue at the simulated exchange';
+    case 'request_sent':
+      return b.req === 'cancel' ? 'Cancel request sent to the exchange' : 'Order sent to the exchange';
+    case 'exch_response':
+      return 'The exchange replied';
+    case 'local_response':
+      return 'The strategy received the reply';
+    case 'request_refused':
+      return 'The request was refused';
+    case 'risk_blocked':
+      return 'A risk rule blocked the order';
+    case 'exch_fill':
+      return `Our order traded (a fill): ${fmtQty(b.qty, inst)} at ${fmtPrice(b.price_tick, inst)}`;
+    default:
+      return eventTitle(ev);
+  }
+}
 
 const BEFORE = 12;
 const AFTER = 24;
@@ -30,6 +63,7 @@ export interface EventLogProps {
 
 export function EventLog({ events, cursor, instrument, selectedOrder, onSelectOrder, onJump, filters }: EventLogProps) {
   const phone = usePhone();
+  const detailed = useDetail() === 'detailed';
   const at = lastEventAtOrBefore(events, cursor);
   const from = Math.max(0, at - BEFORE + 1);
   const to = Math.min(events.length, Math.max(at + 1, from) + AFTER);
@@ -87,8 +121,35 @@ export function EventLog({ events, cursor, instrument, selectedOrder, onSelectOr
       </span>
     ),
   };
-  // Phones lead with what the event is and whose it is; time and provenance follow.
-  const columns = phone ? [order, event, time, clock, source] : [time, clock, source, order, event];
+  const sentence: Column<FlightEvent> = {
+    id: 'sentence',
+    header: 'What happened',
+    cell: (ev) => (
+      <span className="term-ev-line">
+        <button type="button" className="btn-link term-ev-time" onClick={() => onJump(ev)} title="Move the cursor here">
+          {secondsLabel(ev.ts)}
+        </button>
+        <span className="dim" aria-hidden="true">
+          {'\u2014'}
+        </span>
+        <span className="term-ev-text">
+          {eventSentence(ev, instrument)}
+          {ev.order_id !== null ? (
+            <>
+              {' '}
+              <button type="button" className="btn-link term-ev-order" onClick={() => onSelectOrder(ev.order_id as number)}>
+                order {ev.order_id}
+              </button>
+            </>
+          ) : null}
+        </span>
+      </span>
+    ),
+    raw: (ev) => `${secondsLabel(ev.ts)} ${eventSentence(ev, instrument)}`,
+  };
+  // Simple mode reads as sentences; detailed mode shows clocks and sources. Phones lead with what
+  // the event is and whose it is; time and provenance follow.
+  const columns = !detailed ? [sentence] : phone ? [order, event, time, clock, source] : [time, clock, source, order, event];
 
   return (
     <>
@@ -99,9 +160,9 @@ export function EventLog({ events, cursor, instrument, selectedOrder, onSelectOr
             className="dim small term-ev-count"
             title={`Showing ${fmtInt(to - from)} of ${fmtInt(events.length)} matching events around the cursor. Times on both clocks share the dataset origin; local and exchange are different clocks, so their difference is modeled latency.`}
           >
-            rows {fmtInt(from + 1)}
+            {fmtInt(from + 1)}
             {'\u2013'}
-            {fmtInt(to)} of {fmtInt(events.length)}
+            {fmtInt(to)} of {fmtInt(events.length)} events
           </span>
         ) : null}
       </Toolbar>
