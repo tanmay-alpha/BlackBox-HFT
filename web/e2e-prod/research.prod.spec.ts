@@ -25,30 +25,35 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
     path: IS_PRODUCTION ? `../docs/rebuild/img/${name}.png` : testInfo.outputPath(`${name}.png`),
   });
 
+  // The top bar's "Sign in with API key" action opens the key dialog.
   const signIn = async () => {
-    await page.getByTestId('access-badge').click();
-    const dialog = page.getByRole('dialog', { name: 'Research access' });
+    await page.locator('header.topbar').getByRole('button', { name: 'Sign in with API key' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Sign in with API key' });
     await dialog.getByLabel('API key').fill(KEY);
-    await dialog.getByRole('button', { name: 'Use key' }).click();
-    await expect(page.getByTestId('access-badge')).toContainText('RESEARCH');
+    await dialog.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(page.getByTestId('access-badge')).toHaveAttribute('data-access', 'research');
   };
 
   const status = await (await request.get(`${API}/status`, { headers: { Origin: ORIGIN } })).json();
   evidence.backend_git_sha = status.git_sha;
 
-  // 1–6: Strategy Lab, key, dataset, preset, a small change, validation.
+  // 1–6: Strategy Lab (1 starting point, 2 adjust, 3 run), key, dataset, a small change, validation.
   await page.goto('/strategy?dataset=synthetic-demo');
+  await expect(page.getByRole('heading', { level: 1, name: 'Run a simulation' })).toBeVisible();
   await signIn();
-  await page.getByTitle('Touch maker: baseline', { exact: true }).getByRole('radio').check();
+  await expect(page.getByTestId('lab-sign-in')).toHaveCount(0);
+  await page.getByRole('radio', { name: 'Baseline Touch maker Passive maker', exact: true }).check();
+  await expect(page.getByRole('group', { name: 'Form mode' }).getByRole('button', { name: 'Essentials' })).toHaveAttribute('aria-pressed', 'true');
   const entry = page.getByLabel('Entry latency', { exact: true });
   await entry.fill('5');
   await entry.blur();
-  const changed = page.getByRole('region', { name: 'Changed vs preset' });
-  await expect(changed).toContainText('5 ms');
-  await expect(page.getByRole('region', { name: 'Validation' })).toContainText('valid');
+  await expect(page.getByTestId('lab-summary-sentence')).toContainText('5 ms out / 1 ms back delay');
+  await expect(page.getByRole('region', { name: 'Validation' })).toContainText('Ready to run');
+  await page.getByText('What this setup changes and assumes').click();
+  await expect(page.getByRole('region', { name: 'Changed vs starting point' })).toContainText('5 ms');
   const seed = 2_026_111_500 + Math.floor(Math.random() * 1_000_000);
   evidence.seed = seed;
-  await page.getByRole('group', { name: 'Form mode' }).getByRole('button', { name: 'Advanced' }).click();
+  await page.getByRole('group', { name: 'Form mode' }).getByRole('button', { name: 'All settings' }).click();
   await page.getByRole('tab', { name: /Seed/ }).click();
   await page.getByLabel('Seed', { exact: true }).and(page.locator('input')).fill(String(seed));
   await page.getByLabel('Run label').fill(`prod acceptance ${seed}`);
@@ -57,6 +62,10 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
   // 7–10: submit; observe states until completed.
   const t0 = Date.now();
   await page.getByTestId('lab-submit').click();
+  // A new seed is a new configuration: a new job, never an already simulated run.
+  const jobStatus = page.getByTestId('lab-job-status');
+  await expect(jobStatus).toHaveText(/^(Queued|Running|Completed)\./);
+  await expect(jobStatus).not.toContainText('Already simulated');
   await page.getByTestId('lab-next-job').click();
   await page.waitForURL(/\/sim\/jobs\//);
   const jobId = page.url().split('/sim/jobs/')[1].split(/[?#]/)[0];
@@ -72,7 +81,7 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
   }
   evidence.ui_states = states;
   await expect(detail).toHaveAttribute('data-job-state', 'completed');
-  const runId = ((await detail.locator('.job-run-links a').first().textContent()) ?? '').trim();
+  const runId = (await detail.locator('.job-run-links').first().getAttribute('data-run-id')) ?? '';
   expect(runId).toMatch(/^[0-9a-f]{16}$/);
   evidence.run_id = runId;
   await screenshot('prodj-02-job-completed');
@@ -92,13 +101,14 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
 
   // 11–14: run, orders, replay, one order's forensics.
   await page.goto(`/forensics/${runId}`);
-  await expect(page.getByRole('heading', { name: /Order blotter/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Every order' })).toBeVisible();
   await page.locator(`a[href^="/forensics/${runId}/orders/"]`).first().click();
   await expect(page).toHaveURL(new RegExp(`/forensics/${runId}/orders/\\d+`));
   await screenshot('prodj-03-order');
   await page.goto(`/book/runs/${runId}`);
-  await expect(page.getByText('Depth at cursor').first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator('.error-box')).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: /^Watching the .* strategy trade · / })).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.heatmap-wrap canvas')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('.error-box, .ex-error')).toHaveCount(0);
   await screenshot('prodj-04-replay');
 
   // 15: comparison with the public demo run (aligned; the configs differ in latency and seed).
@@ -116,12 +126,12 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
   // 17–18: reload, persistence.
   await page.goto(`/forensics/${runId}`);
   await page.reload();
-  await expect(page.getByTestId('access-badge')).toContainText('RESEARCH');
-  await expect(page.getByText(runId.slice(0, 12)).first()).toBeVisible();
+  await expect(page.getByTestId('access-badge')).toHaveAttribute('data-access', 'research');
+  await expect(page.getByRole('heading', { name: 'Every order' })).toBeVisible();
 
   // 19–21: sign out; private run hidden in the UI and refused anonymously by the API.
   await page.getByRole('button', { name: 'Sign out' }).click();
-  await expect(page.getByTestId('access-badge')).toContainText('DEMO');
+  await expect(page.getByTestId('access-badge')).toContainText('Demo mode');
   await expect(page.getByText(`Run ${runId} was not found`)).toBeVisible();
   await screenshot('prodj-05-signed-out');
   const anon = await request.get(`${API}/runs/${runId}`, { headers: { Origin: ORIGIN } });
@@ -130,7 +140,7 @@ test('bounded keyed experiment: submit, complete, inspect, compare, report, relo
 
   // 22: sign in again; access restored.
   await signIn();
-  await expect(page.getByRole('heading', { name: /Order blotter/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Every order' })).toBeVisible();
   evidence.reauth_ok = true;
 
   evidence.page_errors = errors;
