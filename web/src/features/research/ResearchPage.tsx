@@ -16,6 +16,7 @@ import type { Demo } from '../../api/model';
 import { fmtInt, fmtNum, fmtPct, fmtPnl, fmtPp, fmtSigned } from '../../components/fmt';
 import { Badge, HashText, MoreInfo, Spinner, useAsync, type BadgeKind } from '../../components/ui';
 import { paths } from '../../shell/paths';
+import { useDetail } from '../../shell/settings';
 import { Workspace } from '../../shell/Workspace';
 import { marketApi, type EventDetail, type MarketSummary } from '../market/api';
 import { fmtPrice4 } from '../market/model';
@@ -237,6 +238,10 @@ export default function ResearchPage() {
             market stress. Each answer is computed from the data when this page opens.
           </p>
           <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+          <p className="muted rh-scope">
+            Cards 2–5 come from the execution study, a separate 30-second synthetic market, so its profit and fill-rate figures differ from the
+            latency demo on the home page.
+          </p>
           <MoreInfo summary="How to read these findings" className="rh-classes">
             <p className="muted">
               Every number comes from a published study or the market-data workbench, read now. Each card links to the exact view that holds its
@@ -266,6 +271,12 @@ export default function ResearchPage() {
 }
 
 type StoredView = { state: 'loading' } | { state: 'failed'; message: string } | { state: 'ready'; value: Stored };
+
+/** Quote-currency figures: 2 decimals in the simple view, 4 in the detailed one (the sources are unchanged). */
+function useMoney() {
+  const digits = useDetail() === 'simple' ? 2 : 4;
+  return { pnl: (x: number) => fmtPnl(x, digits), amount: (x: number) => fmtNum(x, digits) };
+}
 
 // ----- card frame ------------------------------------------------------------------------------
 
@@ -558,6 +569,7 @@ function CancelFigure({ r }: { r: CancelAhead }) {
 // ----- (b) fees ----------------------------------------------------------------------------------
 
 function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
+  const money = useMoney();
   return (
     <Investigation
       onRetry={onRetry}
@@ -582,10 +594,10 @@ function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffe
             the trading itself made or lost.
           </p>
           <p>
-            In the baseline run the trading result before fees was <span className="num">{fmtPnl(v.baseline.gross)}</span>; the strategy paid{' '}
-            <span className="num">{fmtNum(v.baseline.fees, 4)}</span> in fees, leaving a profit after fees (net P&amp;L) of{' '}
+            In the execution study&rsquo;s baseline run (one 30-second synthetic session) the trading result before fees was <span className="num">{money.pnl(v.baseline.gross)}</span>; the strategy paid{' '}
+            <span className="num">{money.amount(v.baseline.fees)}</span> in fees, leaving a profit after fees (net P&amp;L) of{' '}
             <span className="num" data-testid="rh-net">
-              {fmtPnl(v.baseline.net)}
+              {money.pnl(v.baseline.net)}
             </span>
             .
           </p>
@@ -593,8 +605,8 @@ function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffe
       )}
       result={(v) => (
         <p>
-          Gross <span className="num">{fmtPnl(v.baseline.gross)}</span>, fees paid <span className="num">{fmtNum(v.baseline.fees, 4)}</span>, net{' '}
-          <span className="num">{fmtPnl(v.baseline.net)}</span>{' '}
+          Gross <span className="num">{money.pnl(v.baseline.gross)}</span>, fees paid <span className="num">{money.amount(v.baseline.fees)}</span>, net{' '}
+          <span className="num">{money.pnl(v.baseline.net)}</span>{' '}
           (quote currency, one session, {fmtInt(v.baseline.fills)} simulated fills
           {v.feeRates ? `, maker ${bp(v.feeRates.maker)} / taker ${bp(v.feeRates.taker)}` : ''}). Fees exceed the absolute gross P&L in{' '}
           <span className="num">{v.feesExceedGross}</span> of <span className="num">{v.regimes.length}</span> regime baselines.
@@ -616,6 +628,7 @@ function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffe
 const bp = (fraction: number) => `${+(fraction * 1e4).toFixed(2)} bp`;
 
 function FeeFigure({ v }: { v: FeeEffect }) {
+  const money = useMoney();
   const items = [
     { label: 'Gross', value: v.baseline.gross },
     { label: 'Fees deducted', value: -v.baseline.fees },
@@ -624,9 +637,9 @@ function FeeFigure({ v }: { v: FeeEffect }) {
   const max = Math.max(...items.map((i) => Math.abs(i.value)));
   return (
     <>
-      <div className="rh-signed" role="img" aria-label={items.map((i) => `${i.label} ${fmtPnl(i.value)}`).join(', ')}>
+      <div className="rh-signed" role="img" aria-label={items.map((i) => `${i.label} ${money.pnl(i.value)}`).join(', ')}>
         {items.map((i) => (
-          <SignedBar key={i.label} label={i.label} value={i.value} max={max} text={fmtPnl(i.value)} />
+          <SignedBar key={i.label} label={i.label} value={i.value} max={max} text={money.pnl(i.value)} />
         ))}
       </div>
       <figcaption className="rh-caption">Baseline run, in quote currency, on one scale around zero.</figcaption>
@@ -652,6 +665,7 @@ function SignedBar({ label, value, max, text }: { label: string; value: number; 
 // ----- (c) latency -------------------------------------------------------------------------------
 
 function LatencyInvestigation({ view, study, stored, onRetry }: { view: View<LatencyEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
+  const money = useMoney();
   return (
     <Investigation
       onRetry={onRetry}
@@ -682,7 +696,7 @@ function LatencyInvestigation({ view, study, stored, onRetry }: { view: View<Lat
                 : 'A longer delay did not lower how often orders traded here.'}
             </p>
             <p>
-              With a 10 ms delay (latency) instead of 1 ms, the share of orders that traded (fill rate) went from{' '}
+              In the execution study, a 10 ms delay (latency) instead of 1 ms changed the share of orders that traded (fill rate) from{' '}
               <span className="num">{fmtPct(v.reference.fillRate.value)}</span> to{' '}
               <span className="num" data-testid="rh-slow-fill">
                 {fmtPct(v.slowEntry.fillRate.value)}
@@ -704,8 +718,8 @@ function LatencyInvestigation({ view, study, stored, onRetry }: { view: View<Lat
               Entry latency 10 ms: fill rate <span className="num">{fmtPct(v.reference.fillRate.value)}</span> →{' '}
               <span className="num">{fmtPct(v.slowEntry.fillRate.value)}</span>{' '}
               (<span className="num">{fmtPp(v.slowEntry.fillRate.value - v.reference.fillRate.value)}</span>), net P&L{' '}
-              <span className="num">{fmtPnl(v.reference.net.value)}</span> → <span className="num">{fmtPnl(v.slowEntry.net.value)}</span>, fees{' '}
-              <span className="num">{fmtNum(v.reference.fees.value, 4)}</span> → <span className="num">{fmtNum(v.slowEntry.fees.value, 4)}</span> paid.{' '}
+              <span className="num">{money.pnl(v.reference.net.value)}</span> → <span className="num">{money.pnl(v.slowEntry.net.value)}</span>, fees{' '}
+              <span className="num">{money.amount(v.reference.fees.value)}</span> → <span className="num">{money.amount(v.slowEntry.fees.value)}</span> paid.{' '}
               {v.slowEntry.net.value > v.reference.net.value && v.slowEntry.fees.value < v.reference.fees.value
                 ? 'Net P&L rose while fills fell: fewer fills paid fewer fees. '
                 : null}
@@ -770,6 +784,7 @@ function DotRow({ label, value, max, text, reference, interval }: { label: strin
 // ----- (d) liquidity shock ----------------------------------------------------------------------
 
 function RegimeInvestigation({ view, study, stored, onRetry }: { view: View<RegimeEffect>; study: StudyResult | null; stored: StoredView; onRetry: () => void }) {
+  const money = useMoney();
   return (
     <Investigation
       onRetry={onRetry}
@@ -795,7 +810,7 @@ function RegimeInvestigation({ view, study, stored, onRetry }: { view: View<Regi
             {regimeLead(v)}
           </p>
           <p>
-            In a normal market <span className="num">{fmtPct(v.reference.fillRate)}</span> of orders traded.{' '}
+            In the execution study&rsquo;s normal market <span className="num">{fmtPct(v.reference.fillRate)}</span> of orders traded.{' '}
             {v.rows
               .filter((r) => r.shock)
               .map((r) => (
@@ -813,10 +828,10 @@ function RegimeInvestigation({ view, study, stored, onRetry }: { view: View<Regi
             .map((r) => (
               <span key={r.regime}>
                 {r.label}: fill rate <span className="num">{fmtPct(r.fillRate)}</span> (<span className="num">{fmtPp(r.fillRate - v.reference.fillRate)}</span>{' '}
-                vs {fmtPct(v.reference.fillRate)}), net <span className="num">{fmtPnl(r.net)}</span>.{' '}
+                vs {fmtPct(v.reference.fillRate)}), net <span className="num">{money.pnl(r.net)}</span>.{' '}
               </span>
             ))}
-          Normal liquidity net <span className="num">{fmtPnl(v.reference.net)}</span>.
+          Normal liquidity net <span className="num">{money.pnl(v.reference.net)}</span>.
         </p>
       )}
       evidence={(v) => {
@@ -897,6 +912,7 @@ function RegimeFigure({ v }: { v: RegimeEffect }) {
 const RANK_SHOWN = 5;
 
 function RankingInvestigation({ view, study, onRetry }: { view: View<SensitivityRanking>; study: StudyResult | null; onRetry: () => void }) {
+  const money = useMoney();
   return (
     <Investigation
       onRetry={onRetry}
@@ -919,18 +935,18 @@ function RankingInvestigation({ view, study, onRetry }: { view: View<Sensitivity
             <strong>{v.ranked[0].label}</strong> moves the result more than any other single assumption.
           </p>
           <p>
-            Changing it alone shifts profit after fees (net P&amp;L) by{' '}
+            In the execution study, changing it alone shifts profit after fees (net P&amp;L) by{' '}
             <span className="num" data-testid="rh-top-delta">
-              {fmtPnl(v.ranked[0].delta)}
+              {money.pnl(v.ranked[0].delta)}
             </span>
-            , against <span className="num">{fmtPnl(v.baseline.value)}</span> for the baseline.
+            , against <span className="num">{money.pnl(v.baseline.value)}</span> for the baseline.
           </p>
         </>
       )}
       result={(v) => (
         <p>
-          Largest change: <strong>{v.ranked[0].label}</strong>, net P&L <span className="num">{fmtPnl(v.ranked[0].delta)}</span>{' '}
-          against <span className="num">{fmtPnl(v.baseline.value)}</span>
+          Largest change: <strong>{v.ranked[0].label}</strong>, net P&L <span className="num">{money.pnl(v.ranked[0].delta)}</span>{' '}
+          against <span className="num">{money.pnl(v.baseline.value)}</span>
           {v.ranked[0].fillRateDelta !== null ? (
             <>
               {' '}
@@ -959,6 +975,7 @@ function RankingInvestigation({ view, study, onRetry }: { view: View<Sensitivity
 }
 
 function RankFigure({ v }: { v: SensitivityRanking }) {
+  const money = useMoney();
   const shown = v.ranked.slice(0, RANK_SHOWN);
   const max = Math.max(...shown.map((r) => Math.abs(r.delta)));
   return (
@@ -967,7 +984,7 @@ function RankFigure({ v }: { v: SensitivityRanking }) {
         {shown.map((r, i) => (
           <li key={groupCellKey(r.group)} className="rh-rank-row" data-testid="rh-rank-row">
             <span className="num rh-rank-n">{i + 1}</span>
-            <SignedBar label={r.label} value={r.delta} max={max} text={fmtPnl(r.delta)} />
+            <SignedBar label={r.label} value={r.delta} max={max} text={money.pnl(r.delta)} />
           </li>
         ))}
       </ol>

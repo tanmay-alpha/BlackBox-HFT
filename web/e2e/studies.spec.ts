@@ -40,7 +40,7 @@ test.describe('execution study viewer', () => {
     await expect(page.getByTestId('study-baseline')).toContainText('maker_baseline');
     await expect(page.getByTestId('study-held-constant')).toContainText('Decision interval');
     await expect(page.getByTestId('study-matrix-normal_liquidity')).toBeVisible();
-    await expect(page.getByTestId('study-queue-chart')).toContainText('Risk-adverse');
+    await expect(page.getByTestId('study-queue-chart')).toContainText('Risk-averse');
     await expect(page.getByTestId('study-latency-chart')).toContainText('seeds');
     await expect(page.getByTestId('study-fill-chart')).toBeVisible();
     await expect(page.getByTestId('study-decomposition')).toContainText('Liquidity depletion');
@@ -109,7 +109,7 @@ test.describe('execution study viewer', () => {
     await page.getByTestId('study-matrix-widening_spreads').locator(`button[data-cell="${factorial}"]`).click();
     await expect(page).toHaveURL(new RegExp(`[?&]cell=${factorial.replace(/\./g, '\\.')}(&|$)`));
     await expect(panel).toHaveAttribute('data-cell', factorial);
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Widening spreads \u00b7 Risk-adverse \u00b7 Heavy tail (clipped cubic), median 1 ms');
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Widening spreads \u00b7 Risk-averse \u00b7 Heavy tail (clipped cubic), median 1 ms');
     await expect(panel.getByTestId('comparison-label').first()).toHaveAttribute('data-kinds', 'multi_seed paired not_attributable');
     const diffs = panel.getByTestId('cell-differences');
     await expect(diffs.locator('tr[data-path="dataset_id"]')).toContainText('study-widening_spreads');
@@ -130,7 +130,7 @@ test.describe('execution study viewer', () => {
     await expect(panel.getByTestId('cell-identity')).toContainText('816b974ab18a23d4');
 
     // A chart row selects its group; keyboard selection works the same way.
-    await page.getByTestId('study-queue-chart').getByRole('button', { name: /Risk-adverse/ }).click();
+    await page.getByTestId('study-queue-chart').getByRole('button', { name: /Risk-averse/ }).click();
     await expect(page).toHaveURL(/cell=group\.normal_liquidity\.risk_adverse\.constant\.0/);
     await expect(panel.getByTestId('comparison-label').first()).toHaveAttribute('data-kinds', 'paired');
 

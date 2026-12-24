@@ -45,7 +45,8 @@ interface Artefact {
 const artefact: Artefact = JSON.parse(readFileSync(join(webDir, 'public', 'study-results', 'exec-validation', 'study-result.json'), 'utf8'));
 const value = (m: Metric) => (m.kind === 'deterministic_single' ? (m.value as number) : (m.bootstrap as { mean: number }).mean);
 const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
-const signed4 = (x: number) => (x < 0 ? `\u2212${Math.abs(x).toFixed(4)}` : `+${x.toFixed(4)}`);
+// Quote-currency figures show 2 decimals in the simple view (the default); the raw values are checked through data-* attributes.
+const signed2 = (x: number) => (x < 0 ? `\u2212${Math.abs(x).toFixed(2)}` : `+${x.toFixed(2)}`);
 const int = (x: number) => x.toLocaleString('en-US');
 
 function row(page: Page, id: string) {
@@ -107,7 +108,7 @@ test.describe('research home', () => {
     await expect(b).toHaveAttribute('data-run-id', base.run_id);
     expect(Number(await b.getAttribute('data-net'))).toBe(base.accounting.net_pnl);
     expect(Number(await b.getAttribute('data-fees'))).toBe(base.accounting.fees);
-    await expect(b.getByTestId('rh-net')).toHaveText(signed4(base.accounting.net_pnl));
+    await expect(b.getByTestId('rh-net')).toHaveText(signed2(base.accounting.net_pnl));
 
     // (c) latency: the entry-10 ms group's fill rate.
     const c = row(page, 'latency');
@@ -123,7 +124,7 @@ test.describe('research home', () => {
     const e = row(page, 'ranking');
     await expect(e).toHaveAttribute('data-top-cell', topCell);
     expect(Number(await e.getAttribute('data-top-delta'))).toBeCloseTo(top.d, 12);
-    await expect(e.getByTestId('rh-top-delta')).toHaveText(signed4(top.d));
+    await expect(e.getByTestId('rh-top-delta')).toHaveText(signed2(top.d));
     await expect(e.getByTestId('rh-rank-row')).toHaveCount(5);
 
     // (a) evidence: the workbench opens on that event and example; Back returns.

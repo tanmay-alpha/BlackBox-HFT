@@ -70,7 +70,7 @@ export function regimeLabel(regime: string | null): string {
 
 const QUEUE_LABEL: Record<string, string> = {
   power_prob3: 'PowerProb3, n = 3 (baseline)',
-  risk_adverse: 'Risk-adverse',
+  risk_adverse: 'Risk-averse',
   log_prob: 'LogProb',
   log_prob2: 'LogProb2',
   power_prob: 'PowerProb, n = 3',

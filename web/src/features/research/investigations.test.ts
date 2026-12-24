@@ -226,7 +226,7 @@ describe('sensitivityRanking', () => {
     expect(r.ranked[0].fillRateDelta).toBeCloseTo(0.47900763358778625 - 0.6101694915254238, 15);
     expect(r.excluded).toEqual([]);
     // PowerProb's −1.8e-13 is floating-point rounding, not a change.
-    expect(r.unchanged).toEqual(['Queue model: PowerProb, n = 3', 'Queue model: Risk-adverse', 'Queue model: LogProb', 'Queue model: LogProb2']);
+    expect(r.unchanged).toEqual(['Queue model: PowerProb, n = 3', 'Queue model: Risk-averse', 'Queue model: LogProb', 'Queue model: LogProb2']);
   });
 
   it('leaves out groups without a value and says which', () => {

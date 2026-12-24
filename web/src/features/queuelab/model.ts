@@ -82,9 +82,13 @@ export function intervalText(i: Interval, fmt: (x: number) => string): string | 
   return b ? `[${fmt(b[0])}, ${fmt(b[1])}]` : null;
 }
 
-/** `RiskAdverse`, `LogProb2`, `PowerProb3 n=2` (hftbacktest names, from the family and n). */
+/**
+ * `Risk-averse`, `LogProb2`, `PowerProb3 n=2` (hftbacktest names, from the family and n; the
+ * `RiskAdverse` type name is shown in English as "Risk-averse").
+ */
 export function modelLabel(m: Pick<ModelDef, 'id' | 'family' | 'n'>): string {
   if (m.id === REFERENCE_MODEL) return 'L3 shadow (reconstructed)';
+  if (m.family === 'risk_adverse') return m.n === null ? 'Risk-averse' : `Risk-averse n=${m.n}`;
   const base = m.family
     ? m.family
         .split('_')

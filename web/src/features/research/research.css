@@ -20,6 +20,10 @@
   margin: 0;
 }
 
+.rh-scope {
+  font-size: var(--text-sm);
+}
+
 .rh-classes .rh-facts {
   margin-top: var(--sp-2);
 }
