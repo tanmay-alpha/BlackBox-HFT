@@ -85,8 +85,8 @@ async function timed(page: Page, url: string, label: string, ready: () => Promis
   test.info().annotations.push({ type: 'timing', description: `${label}: ${Date.now() - t0} ms` });
 }
 
-const openExplore = (page: Page, label = '/') =>
-  timed(page, '/', label, async () => {
+const openExplore = (page: Page, label = '/experiment') =>
+  timed(page, '/experiment', label, async () => {
     await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
   });
 
@@ -140,6 +140,17 @@ test('latency question: stored numbers, first divergence, forensics and back', a
   await expect(life).toBeVisible();
 });
 
+test('home loads and links to the latency experiment', async ({ page }) => {
+  await timed(page, '/', 'home', async () => {
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+  await expect(page.locator('.error-box')).toHaveCount(0);
+  await shot(page, 'home');
+  await page.locator('main :is(a[href="/experiment"], a[href^="/experiment?"])').first().click();
+  await expect(page).toHaveURL(/\/experiment(\?|$)/);
+  await expect(page.getByRole('heading', { level: 1, name: QUESTION })).toBeVisible();
+});
+
 test('book replay window loads without an error box', async ({ page }) => {
   await timed(page, `/book/runs/${BOOK_RUN}`, 'book', async () => {
     await expect(page.locator('canvas').first()).toBeVisible();
@@ -170,7 +181,7 @@ for (const [width, height] of [
 ] as const) {
   test(`no horizontal overflow at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await openExplore(page, `/ @${width}`);
+    await openExplore(page, `/experiment @${width}`);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     expect(sw).toBe(width);
     await shot(page, `explore-${width}`);
