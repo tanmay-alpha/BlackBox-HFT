@@ -32,7 +32,7 @@ const DENSITY_KEY = 'bb.density.v1';
 const DEFAULTS: Settings = {
   singleKeys: true,
   sidePalette: 'default',
-  railOpen: window.innerWidth >= 1280,
+  railOpen: typeof window === 'undefined' || window.innerWidth >= 1280,
   inspectorOpen: false,
   detail: 'simple',
 };
