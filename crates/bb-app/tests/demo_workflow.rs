@@ -440,6 +440,13 @@ async fn oversize_bodies_are_refused_and_egress_counts_true_bytes() {
     assert_eq!(status, 503, "{}", String::from_utf8_lossy(&body));
     let error: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(error["error"]["details"]["budget"], "egress", "{error}");
+    assert!(
+        error["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("00:00 UTC"),
+        "{error}"
+    );
     assert_eq!(server.state.egress.today(false), stored + small + doc);
 
     // Once the budget is spent, every non-error body above 2 KiB is refused, not only large

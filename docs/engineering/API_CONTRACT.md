@@ -218,7 +218,10 @@ anonymously works on demo content.
 
 `crates/bb-app/src/v1/market.rs`; tag `market`. Every route is public (anonymous or bearer). The catalogue is
 structural: the only servable id is `l3-demo`, an in-code synthetic ITCH session (`L3SynthConfig::default()`)
-generated once per process behind the heavy-read limit (2 s wait, then 503 `unavailable`/`busy`). Every other
+generated once per process (one shared build that a cancelled request does not abandon) behind the market's own
+computation limit (2 at a time; book and event-detail replays share it), never the artefact heavy-read limit, so
+concurrent run reads cannot shed it. A request queues for that limit; the read timeout (30 s) bounds the wait, then
+503 `unavailable`/`busy` with `Retry-After`. Every other
 `dataset_id` answers 404. There is no upload, registration or private-file path in either profile; private ITCH is
 inspected only by the offline `blackbox market workbench` CLI and is never served. Responses are
 immutable-cached (§6) with conditional `ETag`/304. Timestamps are nanoseconds since synthetic session midnight, as
