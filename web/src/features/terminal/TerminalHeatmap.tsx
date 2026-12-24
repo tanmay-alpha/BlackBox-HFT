@@ -9,6 +9,7 @@ import { cssVar } from '../../components/theme';
 import { useMediaQuery } from '../../components/PaneTabs';
 import { Toolbar } from '../../components/Toolbar';
 import { ClockText, ErrorBox, Spinner } from '../../components/ui';
+import { useDetail } from '../../shell/settings';
 import { HeatmapRenderer } from '../replay/heatmap';
 import type { HeatmapHover, HeatmapTheme, LevelQty } from '../replay/heatmap';
 import { readHeatmapTheme } from '../replay/HeatmapView';
@@ -66,6 +67,7 @@ export function TerminalHeatmap({
   focus,
   loadingLabel = null,
 }: TerminalHeatmapProps) {
+  const detailed = useDetail() === 'detailed';
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<HeatmapRenderer | null>(null);
@@ -176,10 +178,13 @@ export function TerminalHeatmap({
           {hover ? (
             <>
               <span className="term-hover-item">
-                <span className="tnum">{(hover.t / 1e9).toFixed(3)} s</span>{' '}
-                <span className="detail-only">
-                  <ClockText ns={Math.round(hover.t)} />
-                </span>
+                <span className="tnum">{(hover.t / 1e9).toFixed(3)} s</span>
+                {detailed ? (
+                  <>
+                    {' '}
+                    <ClockText ns={Math.round(hover.t)} />
+                  </>
+                ) : null}
               </span>
               <span className="term-hover-item">
                 <span className="term-hover-k">price</span> <span className="mono">{fmtPrice(hover.tick, instrument)}</span>

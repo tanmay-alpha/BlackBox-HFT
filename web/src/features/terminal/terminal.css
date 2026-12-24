@@ -642,3 +642,27 @@ details.book-window > summary {
 .term-depth .ladder-bar-cell {
   min-width: 12px;
 }
+
+.term-intro-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--sp-4);
+}
+
+.term-intro-row .term-howto[open] {
+  flex-basis: 100%;
+}
+
+@media (pointer: fine) {
+  .term-intro-row .term-howto > summary {
+    min-height: 28px;
+  }
+}
+
+/* Mouse layouts: compact ladder rows really are compact (the table padding would set 37 px). */
+@media (pointer: fine) and (min-width: 600px) {
+  .term-depth .ladder :is(th, td) {
+    padding-block: 3px;
+  }
+}

@@ -24,6 +24,7 @@ import {
   useAsync,
 } from '../../components/ui';
 import { useInspector } from '../../shell/inspector';
+import { useDetail } from '../../shell/settings';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
 import { BookModeMarket } from './BookMode';
@@ -198,6 +199,7 @@ function PlaybackControls({
   onPlaying: (playing: boolean) => void;
   onSpeed: (speed: number) => void;
 }) {
+  const detailed = useDetail() === 'detailed';
   const fi = frameIndexAt(win.depth, cursor);
   const atEnd = cursor >= win.t1;
 
@@ -259,10 +261,12 @@ function PlaybackControls({
       />
       <span className="book-cursor">
         <span className="replay-secs">{(cursor / 1e9).toFixed(3)} s</span>
-        <span className="detail-only">
-          {' '}
-          <ClockText ns={Math.round(cursor)} />
-        </span>
+        {detailed ? (
+          <>
+            {' '}
+            <ClockText ns={Math.round(cursor)} />
+          </>
+        ) : null}
       </span>
     </>
   );
