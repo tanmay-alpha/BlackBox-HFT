@@ -16,6 +16,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import { getApiKey } from '../../api/auth';
 import { api, BUSY_ATTEMPTS, DEMO_WORKSPACE, isAbort, isBusy, retryBusy } from '../../api/client';
+import { simNoteText } from '../risk/SimNote';
 import type { Comparison, Demo, Run, RunDetail } from '../../api/model';
 import type { DatasetManifest, InstrumentMeta, MetricRow, OrderPair, PairClass } from '../../api/types';
 import { ConfigValue, configDiffRows, metricLabel, variedPaths } from '../../components/configValue';
@@ -484,7 +485,7 @@ export default function LatencyLabPage() {
             <h1 className="hero-title">{demo ? demo.title : 'Several runs against one baseline'}</h1>
             {demo ? <p className="hero-lede">{demo.question}</p> : null}
             {ready && pair ? <SetSummary pair={pair} /> : null}
-            <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+            <p className="note-sim">{simNoteText(dataset.data ? dataset.data.kind === 'synthetic' : null)}</p>
           </header>
           {ready ? <MetricsPanel pair={pair} state={pairState} /> : null}
           {runSet}

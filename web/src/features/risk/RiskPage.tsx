@@ -27,6 +27,7 @@ import { Workspace } from '../../shell/Workspace';
 import { RunContextLinks } from '../runs/RunContextLinks';
 import { lastPerSecond, TimeSeriesChart, type ChartSeries } from '../runs/TimeSeriesChart';
 import { ExecutionAnalytics, PageTable, RiskAnalytics } from './AnalyticsPanels';
+import { simNoteText } from './SimNote';
 import './risk.css';
 
 const MAX_POINTS = 5000;
@@ -198,7 +199,7 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
           <div className="kpi-sub">{m.fees >= 0 ? UNIT.quote : `${UNIT.quote}, net rebate`}</div>
         </div>
       </div>
-      <p className="note-sim">{synthetic === false ? "Simulated results on recorded market data — not real trading." : "Simulated results on synthetic market data — not real trading."}{m.risk_halted ? ' The strategy was stopped by a risk rule.' : ''}</p>
+      <p className="note-sim">{simNoteText(synthetic)}{m.risk_halted ? ' The strategy was stopped by a risk rule.' : ''}</p>
       <div className="risk-answer-compare">
         <ComparisonLinks runId={run.run_id} />
       </div>

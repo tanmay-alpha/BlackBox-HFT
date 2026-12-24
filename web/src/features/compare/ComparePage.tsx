@@ -7,6 +7,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ApiError, api } from "../../api/client";
+import { SimNote } from "../risk/SimNote";
 import type { Comparison, CursorPage, RunDetail, Run } from "../../api/model";
 import type {
   Alignment,
@@ -459,7 +460,7 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
             : `The runs also differ in ${others.join(", ")}, so the differences below mix several changes.`}
         </p>
         <MetricCards rows={cmp.metrics} />
-        <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
+        <SimNote datasetId={runA?.dataset.id ?? null} />
         <div className="detail-only">
           <EvidenceLegend />
           <p className="dim small">
