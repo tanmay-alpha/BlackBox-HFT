@@ -981,7 +981,7 @@ function MetricsPanel({ pair, state }: { pair: PairPanelProps | null; state: Rea
       {state ? <div className="set-status">{state}</div> : null}
       {pair && !first ? <Empty>No stored comparison with the baseline is available yet.</Empty> : null}
       {pair && first ? (
-        <div className="table-scroll">
+        <div className="table-scroll set-metrics-wide">
           <table className="table set-metrics">
             <thead>
               <tr>
@@ -1042,6 +1042,52 @@ function MetricsPanel({ pair, state }: { pair: PairPanelProps | null; state: Rea
             </tbody>
           </table>
         </div>
+      ) : null}
+      {pair && first ? (
+        <ul className="set-metric-cards" aria-label="Key metrics by metric">
+          {keys.map((k) => {
+            const any = rowsByKey.map((m) => m.get(k)).find((r) => r !== undefined) as MetricRow;
+            return (
+              <li key={k} className="set-metric-card">
+                <h3 className="set-metric-name" title={k}>
+                  <MetricLabel row={any} /> <span className="dim">{any.unit === 'ratio' ? '%' : unitLabel(any.unit)}</span>
+                </h3>
+                <dl>
+                  <div>
+                    <dt>Baseline</dt>
+                    <dd className="num">{fmtMetric(any.a, any)}</dd>
+                  </div>
+                  {rowsByKey.map((m, i) => {
+                    const r = m.get(k);
+                    const entry = pair.comparisons[i];
+                    return (
+                      <div key={pair.ids[i + 1]}>
+                        <dt>{runLabel(pair.runs, pair.ids, i + 1, titles).replace(/^[^:]+:\s*/, "")}</dt>
+                        {r ? (
+                          <dd className="num">
+                            {fmtMetric(r.b, r)} <span className={signClass(r.delta)}>({fmtDelta(r.delta, r.unit)})</span>
+                          </dd>
+                        ) : (
+                          <dd className="dim">
+                            {entry?.kind === 'ok'
+                              ? DASH
+                              : entry?.kind === 'error'
+                                ? isBusy(entry.error)
+                                  ? 'unavailable (server busy)'
+                                  : 'unavailable'
+                                : entry?.kind === 'missing' && entry.instead !== null
+                                  ? 'compared elsewhere'
+                                  : 'not compared'}
+                          </dd>
+                        )}
+                      </div>
+                    );
+                  })}
+                </dl>
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
     </Panel>
   );

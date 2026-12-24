@@ -268,3 +268,40 @@
 @media (max-width: 599px) {
   .set-hero { padding: 16px; }
 }
+
+/* Key metrics: the wide table on larger screens, one card per metric on phones. */
+.set-metric-cards { display: none; }
+
+@media (max-width: 599px) {
+  .set-metrics-wide { display: none; }
+
+  .set-metric-cards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--sp-2);
+    margin: 0;
+    padding: var(--sp-3);
+    list-style: none;
+  }
+
+  .set-metric-card {
+    padding: 12px 16px;
+    border: 1px solid var(--border-subtle, var(--border));
+    border-radius: 12px;
+    background: var(--bg-2, var(--bg-1));
+  }
+
+  .set-metric-name { margin: 0 0 var(--sp-2); font-size: 15px; font-weight: 600; }
+
+  .set-metric-card dl { display: flex; flex-direction: column; gap: 6px; margin: 0; }
+
+  .set-metric-card dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--sp-2);
+    align-items: baseline;
+  }
+
+  .set-metric-card dt { min-width: 0; color: var(--fg-1); font-size: var(--text-sm); overflow-wrap: anywhere; }
+  .set-metric-card dd { margin: 0; text-align: right; white-space: nowrap; }
+}
