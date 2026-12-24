@@ -113,6 +113,9 @@ test.describe('queue model lab', () => {
     await expect(page.getByTestId('ql-outcome')).toContainText(`H-A is nominally supported in ${supported} of ${tested.length}`);
     await expect(page.getByTestId('ql-outcome')).toContainText(`H0 is nominally rejected in ${rejected} of ${tested.length * modelCount}`);
     await expect(page.getByTestId('ql-outcome')).toContainText('exploratory; unadjusted for multiplicity');
+    // The plain headline above the controls states the same counts.
+    await expect(page.getByTestId('ql-headline')).toContainText(`${tested.length * modelCount}`);
+    await expect(page.getByTestId('ql-headline')).toContainText(`${supported} of ${tested.length}`);
     await expect(page.getByTestId('ql-hyp-table')).toContainText('Nominal/exploratory decisions');
     await expect(page.getByTestId('ql-real-data')).toContainText('Quoted text, not data');
     await expect(page.getByTestId('ql-real-data').getByRole('link')).toHaveAttribute('href', /QUEUE_SHADOW_EXPERIMENT\.md#7-hypothesis-outcomes$/);
@@ -159,11 +162,11 @@ test.describe('queue model lab', () => {
     await expect(page.getByTestId('ql-sha256')).toContainText('verified');
     const fills = page.getByTestId('ql-fill-chart');
 
-    await page.getByLabel('L2 model in focus').selectOption('log_prob2');
+    await page.getByLabel('Queue guess (L2 model) in focus').selectOption('log_prob2');
     await expect(page).toHaveURL(/[?&]model=log_prob2(&|$)/);
     await expect(fills.locator('tr[data-model="log_prob2"]')).toHaveClass(/stc-selected/);
 
-    await page.getByLabel('Horizon \u03c4').selectOption('5000000000');
+    await page.getByLabel('Time window (\u03c4)').selectOption('5000000000');
     await expect(page).toHaveURL(/[?&]tau=5000000000(&|$)/);
     const l3At5 = jsonCell(0, 5e9, 'l3_shadow');
     await expect(fills.locator('tr[data-model="l3_shadow"] [data-testid="ql-est"]')).toHaveAttribute('data-value', String(l3At5.fill_fraction.value));
@@ -174,20 +177,20 @@ test.describe('queue model lab', () => {
 
     await page.goBack();
     await expect(page).not.toHaveURL(/checkpoint=1000000000/);
-    await expect(page.getByLabel('Horizon \u03c4')).toHaveValue('5000000000');
+    await expect(page.getByLabel('Time window (\u03c4)')).toHaveValue('5000000000');
     await page.goBack();
-    await expect(page.getByLabel('Horizon \u03c4')).toHaveValue('1000000000');
-    await expect(page.getByLabel('L2 model in focus')).toHaveValue('log_prob2');
+    await expect(page.getByLabel('Time window (\u03c4)')).toHaveValue('1000000000');
+    await expect(page.getByLabel('Queue guess (L2 model) in focus')).toHaveValue('log_prob2');
     await page.goBack();
-    await expect(page.getByLabel('L2 model in focus')).toHaveValue('risk_adverse');
+    await expect(page.getByLabel('Queue guess (L2 model) in focus')).toHaveValue('risk_adverse');
     await page.goForward();
-    await expect(page.getByLabel('L2 model in focus')).toHaveValue('log_prob2');
+    await expect(page.getByLabel('Queue guess (L2 model) in focus')).toHaveValue('log_prob2');
 
     // A shared link (also through the study route) opens the same view; a per-side request is answered, not faked.
     await page.goto('/studies/queue-shadow?model=power_prob2_n2&latency=50000&tau=5000000000&checkpoint=100000000&side=buy');
     await page.waitForURL(/\/queue-lab\?model=power_prob2_n2&/);
-    await expect(page.getByLabel('Latency L (assumed)')).toHaveValue('50000');
-    await expect(page.getByLabel('L2 model in focus')).toHaveValue('power_prob2_n2');
+    await expect(page.getByLabel('Delay (latency L)')).toHaveValue('50000');
+    await expect(page.getByLabel('Queue guess (L2 model) in focus')).toHaveValue('power_prob2_n2');
     await expect(page.getByTestId('ql-grid').locator('tr[data-latency="50000"][data-tau="5000000000"]')).toHaveClass(/selected/);
     await expect(page.getByTestId('ql-ignored')).toContainText('side=buy: contract v1 pools buy and sell shadows');
     const pp = jsonCell(50_000, 5e9, 'power_prob2_n2');
