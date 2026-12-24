@@ -21,7 +21,7 @@ import { DASH, fmtDuration, fmtInt, fmtNum, fmtPct, fmtPnl, fmtTicks } from '../
 import { runLabelText, unitLabel, useDemoTitles } from '../../components/labels';
 import { usePhone } from '../../components/PaneTabs';
 import { cssVar } from '../../components/theme';
-import { Badge, BasisBadge, BASIS_MEANING, Empty, ErrorBox, Notice, Panel, Spinner, useAsync } from '../../components/ui';
+import { Badge, BasisBadge, BASIS_MEANING, Empty, ErrorBox, MoreInfo, Notice, Panel, Spinner, useAsync } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
 import { RunContextLinks } from '../runs/RunContextLinks';
@@ -147,7 +147,7 @@ function ComparisonLinks({ runId }: { runId: string }) {
             <Link to={paths.comparePair(c.run_a, c.run_b)}>
               Compare with {o.label ? <span title={o.label}>{runLabelText(o.label, titles)}</span> : <span className="mono">{o.id}</span>}
             </Link>{' '}
-            {c.eligibility.like_for_like ? <Badge kind="ok">like-for-like</Badge> : <Badge kind="warn">not like-for-like</Badge>}
+            <span className="detail-only">{c.eligibility.like_for_like ? <Badge kind="ok">like-for-like</Badge> : <Badge kind="warn">not like-for-like</Badge>}</span>
           </li>
         );
       })}
@@ -166,11 +166,43 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
     spanNs === null ? 'one short sample' : `one ${fmtDuration(spanNs)} sample`,
     'nothing annualised',
   ].filter((x): x is string => x !== null);
+  const verb = m.net_pnl > 0 ? 'Made' : m.net_pnl < 0 ? 'Lost' : 'Broke even:';
   return (
     <section className="risk-answer" aria-labelledby="risk-answer-title">
+      <p className="hero-eyebrow">Risk &amp; P&amp;L (profit and loss)</p>
       <h2 id="risk-answer-title" className="risk-answer-title">
-        Simulated net {outcomeWord(m.net_pnl)} of <span className="mono">{fmtNum(Math.abs(m.net_pnl), 4)}</span> {UNIT.quote}
+        {verb} {m.net_pnl !== 0 ? <span className="tnum">{fmtNum(Math.abs(m.net_pnl), 2)}</span> : null} overall; the worst dip from a peak was{' '}
+        <span className="tnum">{fmtNum(m.max_drawdown, 2)}</span>; {fmtPct(m.fill_ratio_orders)} of orders got a fill (traded).
       </h2>
+      <div className="kpi-row risk-kpis">
+        <div className="kpi">
+          <div className="kpi-label">Profit after fees</div>
+          <div className={`kpi-value ${m.net_pnl > 0 ? 'risk-up' : m.net_pnl < 0 ? 'risk-down' : ''}`}>{fmtPnl(m.net_pnl)}</div>
+          <div className="kpi-sub">{UNIT.quote}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Worst drop from a peak</div>
+          <div className="kpi-value">{fmtNum(m.max_drawdown, 4)}</div>
+          <div className="kpi-sub">{UNIT.quote}</div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Orders that traded</div>
+          <div className="kpi-value">{fmtPct(m.fill_ratio_orders)}</div>
+          <div className="kpi-sub">
+            {fmtInt(filled)} of {fmtInt(m.orders_submitted)}
+          </div>
+        </div>
+        <div className="kpi">
+          <div className="kpi-label">Fees paid</div>
+          <div className="kpi-value">{fmtNum(m.fees, 4)}</div>
+          <div className="kpi-sub">{m.fees >= 0 ? UNIT.quote : `${UNIT.quote}, net rebate`}</div>
+        </div>
+      </div>
+      <p className="note-sim">{synthetic === false ? "Simulated results on recorded market data — not real trading." : "Simulated results on synthetic market data — not real trading."}{m.risk_halted ? ' The strategy was stopped by a risk rule.' : ''}</p>
+      <div className="risk-answer-compare">
+        <ComparisonLinks runId={run.run_id} />
+      </div>
+      <MoreInfo summary="How the profit is made up">
       <p className="risk-answer-lead">
         Before fees, trading made a {outcomeWord(gross)} of <span className="mono">{fmtNum(Math.abs(gross), 4)}</span>;{' '}
         {m.fees >= 0 ? (
@@ -198,12 +230,8 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
           detail={`mean |position| ${fmtNum(m.mean_abs_position, 4)}; max long ${fmtNum(m.max_long, 4)}, max short ${fmtNum(m.max_short, 4)}`}
         />
       </dl>
-      <p className="risk-caveat">
-        <span className="risk-caveat-tag">SIMULATED</span> {caveats.join(' · ')}.{m.risk_halted ? ' The strategy was halted by a risk rule.' : ''}
-      </p>
-      <div className="risk-answer-compare">
-        <ComparisonLinks runId={run.run_id} />
-      </div>
+      <p className="risk-caveat">{caveats.join(' · ')}.</p>
+      </MoreInfo>
     </section>
   );
 }
@@ -242,30 +270,30 @@ function Charts({ page }: { page: EquityPage }) {
   return (
     <>
       {page.downsampled ? (
-        <Notice tag="DOWNSAMPLED">
+        <Notice tag="Downsampled">
           The server returned {fmtInt(page.items.length)} buckets of {fmtDuration(page.bucket_ns)} instead of every sample. Equity shows each bucket's last value at its end;
           drawdown is an upper bound (running max of bucket maxima minus bucket minimum). Position and fees need raw samples and are not shown.
         </Notice>
       ) : null}
       <div className="risk-charts">
-        <Panel title="Equity" basis="derived" caption={`Net P&L in ${UNIT.quote}: realized + unrealized − fees, exchange-truth fills marked at the local mid.`}>
+        <Panel title="Money over time" basis="derived" caption={`Profit after fees, in ${UNIT.quote}.`}>
           <TimeSeriesChart series={charts.equity} formatValue={(v) => fmtPnl(v, 2)} ariaLabel="Simulated net equity over time after dataset origin" />
         </Panel>
-        <Panel title="Drawdown" basis="derived" caption={`Running peak minus sampled net equity, in ${UNIT.quote} (not %).`}>
+        <Panel title="Drop from the best point" basis="derived" caption={`How far below its best level the account was, in ${UNIT.quote}.`}>
           <TimeSeriesChart series={charts.drawdown} formatValue={(v) => fmtNum(v, 4)} ariaLabel="Drawdown from the running equity peak over time" />
         </Panel>
         {charts.position ? (
-          <Panel title="Position / inventory" basis="modeled" caption={`Position in ${UNIT.base}; fills are modeled.`}>
+          <Panel title="Position held" basis="modeled" caption={`Amount held, in ${UNIT.base} (positive = bought, negative = sold short).`}>
             <TimeSeriesChart series={charts.position} formatValue={(v) => fmtNum(v, 4)} ariaLabel="Simulated position over time" />
           </Panel>
         ) : null}
         {charts.fees ? (
-          <Panel title="Fees" basis="modeled" caption={`Cumulative modeled fees in ${UNIT.quote}.`}>
+          <Panel title="Fees paid so far" basis="modeled" caption={`Running total of fees, in ${UNIT.quote}.`}>
             <TimeSeriesChart series={charts.fees} formatValue={(v) => fmtNum(v, 4)} ariaLabel="Cumulative modeled fees over time" />
           </Panel>
         ) : null}
       </div>
-      <p className="note">
+      <p className="note detail-only">
         Local sample clock, relative to the dataset origin; each series shows the last point per second (no averaging), the chart library's time resolution.
       </p>
     </>
@@ -342,9 +370,18 @@ function executionRows(m: Metrics): MetricRow[] {
 
 const METRIC_COLUMNS: Column<MetricRow>[] = [
   { id: 'label', header: 'Metric', rowHeader: true, cell: (r) => r.label },
-  { id: 'value', header: 'Value', numeric: true, cell: (r) => r.value, raw: (r) => r.value },
-  { id: 'unit', header: 'Unit', width: 132, cell: (r) => <span className="dim">{r.unit}</span> },
-  { id: 'basis', header: 'Basis', width: 112, cell: (r) => <BasisBadge basis={r.basis} />, raw: (r) => r.basis },
+  {
+    id: 'value',
+    header: 'Value',
+    numeric: true,
+    cell: (r) => (
+      <span className="risk-value">
+        {r.value} <span className="dim">{r.unit}</span>
+      </span>
+    ),
+    raw: (r) => `${r.value} ${r.unit}`,
+  },
+  { id: 'basis', header: 'Basis', cell: (r) => <BasisBadge basis={r.basis} />, raw: (r) => r.basis },
   { id: 'caveat', header: 'How it is measured', className: () => 'wrap', cell: (r) => <span className="note">{r.caveat || DASH}</span> },
 ];
 
@@ -375,7 +412,7 @@ function RunRisk({ runId }: { runId: string }) {
   // toolbar is one row instead of a 168 px block that never scrolls away.
   const toolbar = (
     <>
-      <span className="mono">{runId}</span>
+      <span className="mono detail-only">{runId}</span>
       {identity ? (
         <span className="note risk-identity" title={r?.label ? `${identity} (label: ${r.label})` : identity}>
           {identity}
@@ -410,6 +447,8 @@ function RunRisk({ runId }: { runId: string }) {
             {equity.data && equity.data.items.length > 0 ? <Charts page={equity.data} /> : null}
             {equity.data?.next_cursor ? <p className="note">The equity window was cut by the server ({equity.data.truncated_by}); later samples are not shown.</p> : null}
 
+            <MoreInfo summary="All metrics" className="risk-all">
+            <div className="col risk-body-inner">
             <Panel title="Run metrics" flush caption={`bb-core Metrics recorded with the run. ${BASIS_MEANING.derived} Modeled values come from the simulation's fill, queue and fee models.`}>
               <PageTable rows={runMetricRows(r.metrics, sampledNote).length}>
                 <DataTable label="Run metrics" columns={METRIC_COLUMNS} rows={runMetricRows(r.metrics, sampledNote)} rowKey={(x) => x.key} />
@@ -438,11 +477,13 @@ function RunRisk({ runId }: { runId: string }) {
               </PageTable>
             </Panel>
             {analytics.data?.execution_unavailable ? (
-              <Notice tag="EXECUTION ANALYTICS UNAVAILABLE" tone="info">
+              <Notice tag="Execution analytics unavailable" tone="info">
                 {analytics.data.execution_unavailable}
               </Notice>
             ) : null}
             {analytics.data?.execution ? <ExecutionAnalytics execution={analytics.data.execution} /> : null}
+            </div>
+            </MoreInfo>
           </>
         ) : null}
       </div>
