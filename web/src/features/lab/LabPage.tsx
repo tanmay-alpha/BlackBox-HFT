@@ -514,6 +514,17 @@ export default function LabPage() {
     setOrigin({ type: 'preset', id: p.id, title: p.title, loaded: p.config });
   };
 
+  // A fresh visit starts from the reference scenario (with fees), not the zero-fee defaults; a run
+  // named by ?from= or any choice the visitor already made is left alone.
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || fromParam !== null || origin.type !== 'defaults' || !presets.data || presets.data.length === 0) return;
+    autoPicked.current = true;
+    const baseline = presets.data.find((p) => p.id.includes('baseline')) ?? presets.data[0];
+    edit(baseline.config);
+    setOrigin({ type: 'preset', id: baseline.id, title: baseline.title, loaded: baseline.config });
+  }, [presets.data, fromParam, origin.type]);
+
   const applyDefaults = () => {
     if (!datasetId) return;
     edit(startingConfig(datasetId, instrument));
@@ -600,7 +611,25 @@ export default function LabPage() {
 
   const view = submission ? jobView(submission.result, job) : null;
   // The summary reports the job only while the form still holds the submitted configuration.
-  const readiness = runReadiness(problemCount, view && submission?.configKey === JSON.stringify(config) ? view.phase : null);
+  const readiness = runReadiness(
+    problemCount,
+    view && submission?.configKey === JSON.stringify(config) ? view.phase : null,
+    access.loading || access.hasScope('run'),
+  );
+
+  // Step 3 in view: its own Run button is the one primary action, so the summary drops its button.
+  const [runInView, setRunInView] = useState(false);
+  const hasConfig = config !== null;
+  useEffect(() => {
+    const el = hasConfig ? document.getElementById(STEP_RUN) : null;
+    if (!el) return;
+    const obs = new IntersectionObserver(([entry]) => setRunInView(entry.isIntersecting), {
+      root: el.closest('.ws-body-scroll'),
+      rootMargin: '0px 0px -35% 0px',
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [hasConfig, loadingInitial]);
 
   const active = advancedSections.find((s) => s.id === activeSection) ?? advancedSections[0] ?? null;
   const latencyModel = changeValue(fieldsById.get('execution.order_latency.type'), JSON.stringify(config?.execution.order_latency.type ?? null));
@@ -924,7 +953,7 @@ export default function LabPage() {
           </div>
         ) : (
           <p className="lab-ready">
-            <Check size={16} strokeWidth={3} aria-hidden="true" /> Ready to run.
+            <Check size={16} strokeWidth={3} aria-hidden="true" /> {canRun ? 'Ready to run.' : 'This setup is valid.'}
             <span className="muted">
               {' '}
               {originChanges.length === 0
@@ -1046,7 +1075,7 @@ export default function LabPage() {
               About <span className="num">{fmtInt(estimate.ticks)}</span> strategy decisions, one every{' '}
               <span className="num">{fmtDuration(config.strategy.interval_ns)}</span> across{' '}
               <span className="num">{fmtDuration(estimate.spanNs)}</span> of market data (<span className="num">{fmtInt(estimate.rows)}</span>{' '}
-              recorded rows).
+              market events).
             </p>
           ) : (
             <p className="lab-lede">Not available: the market data has no current version or the decision interval is invalid.</p>
@@ -1208,19 +1237,33 @@ export default function LabPage() {
         </ul>
       ) : null}
       <p
-        className={readiness.state === 'blocked' || readiness.state === 'failed' ? 'lab-summary-state lab-summary-bad' : 'lab-summary-state lab-summary-ok'}
+        className={
+          readiness.state === 'blocked' || readiness.state === 'failed'
+            ? 'lab-summary-state lab-summary-bad'
+            : readiness.state === 'needs-key'
+              ? 'lab-summary-state lab-summary-key'
+              : 'lab-summary-state lab-summary-ok'
+        }
         data-testid="lab-readiness"
       >
-        {readiness.state === 'blocked' || readiness.state === 'failed' ? (
+        {readiness.state === 'needs-key' ? (
+          <KeyRound size={16} aria-hidden="true" />
+        ) : readiness.state === 'blocked' || readiness.state === 'failed' ? (
           <TriangleAlert size={16} aria-hidden="true" />
         ) : (
           <Check size={16} strokeWidth={3} aria-hidden="true" />
         )}
         {readiness.status}
       </p>
-      <button type="button" className="btn-primary lab-summary-go" onClick={blocked ? jumpToProblem : () => scrollToStep(STEP_RUN)}>
-        {blocked ? 'Fix the first problem' : 'Go to Run'}
-      </button>
+      {readiness.state === 'needs-key' ? (
+        <button type="button" className="btn-primary lab-summary-go" onClick={access.openKeyDialog}>
+          Sign in with API key
+        </button>
+      ) : runInView ? null : (
+        <button type="button" className="btn-primary lab-summary-go" onClick={blocked ? jumpToProblem : () => scrollToStep(STEP_RUN)}>
+          {blocked ? 'Fix the first problem' : 'Go to Run'}
+        </button>
+      )}
       {view && submission ? <p className="lab-lede muted">Last run: {view.headline.toLowerCase()}.</p> : null}
     </aside>
   ) : null;

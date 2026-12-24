@@ -871,6 +871,10 @@
   color: var(--error);
 }
 
+.lab-summary-key > svg {
+  color: var(--accent);
+}
+
 .lab-summary-go {
   min-height: 44px;
   border-radius: 10px;
