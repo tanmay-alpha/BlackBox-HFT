@@ -580,8 +580,8 @@
   line-height: 1.5;
 }
 
-.cmp-changes .num,
-.cmp-kpis .num {
+.cmp-changes .tnum,
+.cmp-kpis .tnum {
   font-variant-numeric: tabular-nums;
 }
 
@@ -612,3 +612,15 @@
 @media (max-width: 599px) {
   .cmp-answer { padding: 16px; }
 }
+
+.cmp-kpis .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: 12px;
+  background: var(--bg-2, var(--bg-1));
+}
+.cmp-kpis .kpi-label { color: var(--fg-1); font-size: var(--text-sm); }
+.cmp-kpis .kpi-sub { color: var(--fg-2); font-size: var(--text-sm); }

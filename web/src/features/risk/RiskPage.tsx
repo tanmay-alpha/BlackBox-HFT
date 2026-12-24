@@ -171,8 +171,8 @@ function Answer({ run, synthetic, spanNs }: { run: RunDetail; synthetic: boolean
     <section className="risk-answer" aria-labelledby="risk-answer-title">
       <p className="hero-eyebrow">Risk &amp; P&amp;L (profit and loss)</p>
       <h2 id="risk-answer-title" className="risk-answer-title">
-        {verb} {m.net_pnl !== 0 ? <span className="num">{fmtNum(Math.abs(m.net_pnl), 2)}</span> : null} overall; the worst dip from a peak was{' '}
-        <span className="num">{fmtNum(m.max_drawdown, 2)}</span>; {fmtPct(m.fill_ratio_orders)} of orders got a fill (traded).
+        {verb} {m.net_pnl !== 0 ? <span className="tnum">{fmtNum(Math.abs(m.net_pnl), 2)}</span> : null} overall; the worst dip from a peak was{' '}
+        <span className="tnum">{fmtNum(m.max_drawdown, 2)}</span>; {fmtPct(m.fill_ratio_orders)} of orders got a fill (traded).
       </h2>
       <div className="kpi-row risk-kpis">
         <div className="kpi">

@@ -40,7 +40,7 @@
   text-wrap: balance;
 }
 
-.risk-answer-title .num,
+.risk-answer-title .tnum,
 .risk-kpis .kpi-value {
   font-variant-numeric: tabular-nums;
 }
@@ -240,3 +240,16 @@
   max-width: none;
   padding-block: var(--sp-1);
 }
+
+.risk-kpis .kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px;
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: 12px;
+  background: var(--bg-2, var(--bg-1));
+}
+.risk-kpis .kpi-label, .cmp-kpis .kpi-label { color: var(--fg-1); font-size: var(--text-sm); }
+.risk-kpis .kpi-value { color: var(--fg-0); font-size: 24px; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.risk-kpis .kpi-sub, .cmp-kpis .kpi-sub { color: var(--fg-2); font-size: var(--text-sm); }

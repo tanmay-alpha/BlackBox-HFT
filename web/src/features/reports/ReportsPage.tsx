@@ -122,8 +122,8 @@ function AtAGlance({ run }: { run: RunDetail }) {
         {run.label ? runLabelText(run.label, titles) : 'Unlabelled run'}
       </h2>
       <p className="lede report-answer">
-        {strategyName(run.strategy_kind)} {m.net_pnl < 0 ? 'lost' : m.net_pnl > 0 ? 'made' : 'broke even, at'} <span className="num">{fmtNum(Math.abs(m.net_pnl), 2)}</span> after fees; the worst
-        drop from a peak was <span className="num">{fmtNum(m.max_drawdown, 2)}</span>, and {fmtPct(m.fill_ratio_orders)} of its {fmtInt(m.orders_submitted)} orders got a fill (traded).
+        {strategyName(run.strategy_kind)} {m.net_pnl < 0 ? 'lost' : m.net_pnl > 0 ? 'made' : 'broke even, at'} <span className="tnum">{fmtNum(Math.abs(m.net_pnl), 2)}</span> after fees; the worst
+        drop from a peak was <span className="tnum">{fmtNum(m.max_drawdown, 2)}</span>, and {fmtPct(m.fill_ratio_orders)} of its {fmtInt(m.orders_submitted)} orders got a fill (traded).
       </p>
       <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
       <MoreInfo summary="Run settings and headline numbers">

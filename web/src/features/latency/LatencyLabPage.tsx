@@ -946,11 +946,11 @@ function SetSummary({ pair }: { pair: PairPanelProps }) {
   const name = (i: number) => runLabel(pair.runs, pair.ids, i, titles);
   return (
     <p className="lede set-summary">
-      The baseline ends at <span className="num">{fmtMetric(base, best.row)}</span> profit after fees. Best of the others:{' '}
-      <strong>{name(best.i)}</strong> at <span className="num">{fmtMetric(best.row.b, best.row)}</span>
+      The baseline ends at <span className="tnum">{fmtMetric(base, best.row)}</span> profit after fees. Best of the others:{' '}
+      <strong>{name(best.i)}</strong> at <span className="tnum">{fmtMetric(best.row.b, best.row)}</span>
       {worst.i !== best.i ? (
         <>
-          ; weakest: <strong>{name(worst.i)}</strong> at <span className="num">{fmtMetric(worst.row.b, worst.row)}</span>
+          ; weakest: <strong>{name(worst.i)}</strong> at <span className="tnum">{fmtMetric(worst.row.b, worst.row)}</span>
         </>
       ) : null}
       .

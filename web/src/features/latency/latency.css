@@ -261,7 +261,7 @@
 
 .set-hero h1 { margin: 0; }
 .set-hero p { margin: 0; }
-.set-summary .num { font-variant-numeric: tabular-nums; }
+.set-summary .tnum { font-variant-numeric: tabular-nums; }
 .set-more > summary { font-weight: 600; }
 .set-more-body { gap: var(--sp-3); padding-top: var(--sp-3); }
 

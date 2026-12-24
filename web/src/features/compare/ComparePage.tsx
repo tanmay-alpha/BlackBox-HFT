@@ -446,9 +446,9 @@ function ComparisonBody({ cmp, runs }: { cmp: Comparison; runs: [RunDetail, RunD
             {diffRows.map((row) => (
               <li key={row.path}>
                 <strong title={row.path}>{pathLabel(row.path)}</strong>: <span className="cmp-tag">A</span>{" "}
-                <span className="num">{configValueText(row.a.path, row.a.value)}</span> <span aria-hidden="true">{"\u2192"}</span>
+                <span className="tnum">{configValueText(row.a.path, row.a.value)}</span> <span aria-hidden="true">{"\u2192"}</span>
                 <span className="visually-hidden"> versus </span> <span className="cmp-tag">B</span>{" "}
-                <span className="num">{configValueText(row.b.path, row.b.value)}</span>
+                <span className="tnum">{configValueText(row.b.path, row.b.value)}</span>
               </li>
             ))}
           </ul>
@@ -759,14 +759,14 @@ function MetricCards({ rows }: { rows: MetricRow[] }) {
           <div className="kpi-label" title={row.key}>{metricLabel(row)}</div>
           <div className="cmp-kpi-ab">
             <span>
-              <span className="cmp-tag">A</span> <span className={`num${tone(row, row.a)}`}>{fmtMetric(row.a, row.unit)}</span>
+              <span className="cmp-tag">A</span> <span className={`tnum${tone(row, row.a)}`}>{fmtMetric(row.a, row.unit)}</span>
             </span>
             <span>
-              <span className="cmp-tag">B</span> <span className={`num${tone(row, row.b)}`}>{fmtMetric(row.b, row.unit)}</span>
+              <span className="cmp-tag">B</span> <span className={`tnum${tone(row, row.b)}`}>{fmtMetric(row.b, row.unit)}</span>
             </span>
           </div>
           <div className="kpi-sub">
-            Change <span className="num">{fmtMetricDelta(row.delta, row.unit)}</span>
+            Change <span className="tnum">{fmtMetricDelta(row.delta, row.unit)}</span>
             {row.unit === "count" || row.unit === "ratio" ? null : <> {unitLabel(row.unit)}</>}
           </div>
         </div>
