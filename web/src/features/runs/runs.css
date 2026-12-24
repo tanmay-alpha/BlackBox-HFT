@@ -38,8 +38,26 @@
 }
 
 .runs-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.runs-list.card {
   padding: 0;
   overflow: hidden;
+}
+
+.runs-group.is-featured .runs-list.card {
+  border-color: var(--accent);
+}
+
+.runs-group-lede {
+  margin: 0;
+}
+
+.runs-group-cta {
+  min-height: 44px;
 }
 
 .runs-group-head {
@@ -48,14 +66,14 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  padding: var(--sp-3) var(--sp-4);
-  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 var(--sp-1);
 }
 
 .runs-group-title {
   margin: 0;
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
   font-weight: 600;
+  color: var(--accent);
   display: flex;
   align-items: baseline;
   gap: var(--sp-2);
@@ -196,13 +214,16 @@
 
 .runs-row-links {
   display: flex;
-  gap: var(--sp-3);
+  flex-wrap: wrap;
+  gap: 0 var(--sp-2);
 }
 
 .runs-row-links a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
 }
 
 .runs-empty {
@@ -329,3 +350,20 @@
 
 .run-kpis .up { color: var(--up); }
 .run-kpis .down { color: var(--down); }
+
+/* Five next steps in one row where they fit, never 4 + 1. */
+@media (min-width: 1100px) {
+  .run-next .card-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* Order ids are links; a 44 px target on phones (the row is also activatable). */
+@media (max-width: 767px) {
+  .run-order-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

@@ -63,28 +63,40 @@ function relativeTime(ns: string | number, now = Date.now()): string {
   return `${v} ${unit}${v === 1 ? '' : 's'} ago`;
 }
 
+/** The study prefix of a demo run label (`cost_of_latency: 1 ms …`). */
+const STUDY_LABEL = /^([a-z][a-z0-9]*(?:_[a-z0-9]+)+): (.+)$/;
+
+/** The headline study: Home and the experiment page are about this pair (1 ms vs 50 ms). */
+const FEATURED_STUDY = 'cost_of_latency';
+
 interface Group {
+  /** The study id, or `OTHER` for runs whose label names no study. */
   key: string;
-  experimentId: string | null;
   runs: Run[];
 }
 
-function groupByExperiment(list: readonly Run[]): Group[] {
+const OTHER = 'other';
+
+/** Runs grouped by the study (experiment family) in their label, the latency study first. */
+function groupByStudy(list: readonly Run[]): Group[] {
   const groups = new Map<string, Group>();
   for (const r of list) {
-    const key = r.experiment_id ?? `run:${r.run_id}`;
+    const key = STUDY_LABEL.exec(r.label ?? '')?.[1] ?? OTHER;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { key, experimentId: r.experiment_id ?? null, runs: [] }));
+    if (!g) groups.set(key, (g = { key, runs: [] }));
     g.runs.push(r);
   }
-  // Experiments with one run each share one card; experiments with several runs get their own.
-  const all = [...groups.values()];
-  const singles = all.filter((g) => g.runs.length === 1).flatMap((g) => g.runs);
-  const multi = all.filter((g) => g.runs.length > 1);
-  return singles.length > 0 ? [...multi, { key: SINGLES, experimentId: null, runs: singles }] : multi;
+  for (const g of groups.values()) g.runs.sort((a, b) => (a.label ?? '').localeCompare(b.label ?? '', 'en', { numeric: true }));
+  const rank = (g: Group) => (g.key === FEATURED_STUDY ? 0 : g.key === OTHER ? 2 : 1);
+  return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }
 
-const SINGLES = 'singles';
+/** "Cost of latency" for a study id, from the demo titles or the id in words. */
+function studyTitle(key: string, titles: ReadonlyMap<string, string>): string {
+  if (key === OTHER) return 'Other results';
+  const words = key.replace(/_/g, ' ');
+  return titles.get(key) ?? words[0].toUpperCase() + words.slice(1);
+}
 
 function RunRow({
   run,
@@ -99,12 +111,15 @@ function RunRow({
   compare: boolean;
   pickIndex: number;
   onPick: () => void;
-  /** Experiment actions when the run is its experiment's only run. */
+  /** Experiment actions (detailed mode). */
   tools: ReactNode;
 }) {
   const titles = useDemoTitles();
   const detail = useDetail();
-  const label = run.label ? runLabelText(run.label, titles) : `Run ${run.run_id.slice(0, 8)}`;
+  // Within a study card the study prefix is the card's heading; the row says what differs.
+  const label = run.label
+    ? STUDY_LABEL.exec(run.label)?.[2].replace(/\b([Rr])isk-adverse\b/g, '$1isk-averse') ?? runLabelText(run.label, titles)
+    : `Run ${run.run_id.slice(0, 8)}`;
   const utc = `${fmtNsUtc(run.created_at_ns, 0)} UTC`;
   return (
     <li className={`runs-row${pickIndex >= 0 ? ' is-picked' : ''}`}>
@@ -151,6 +166,7 @@ function RunRow({
         <span className="muted runs-pnl-label">net P&amp;L</span>
       </div>
       <div className="runs-row-links">
+        <Link to={paths.comparePair(run.run_id)}>Compare with…</Link>
         <Link to={paths.riskRun(run.run_id)}>Risk</Link>
         <Link to={paths.report(run.run_id)}>Report</Link>
         {detail === 'detailed' ? tools : null}
@@ -208,7 +224,9 @@ export default function RunsPage() {
   // A picked run can disappear (its experiment deleted); only offer comparison for runs still listed.
   const live = picked.filter((id) => list?.some((r) => r.run_id === id));
   const latencies = useLatencies(detail === 'detailed' ? list : null);
-  const groups = useMemo(() => (list ? groupByExperiment(list) : []), [list]);
+  const groups = useMemo(() => (list ? groupByStudy(list) : []), [list]);
+  // The latency pair (1 ms, 50 ms), offered first wherever a comparison starts.
+  const featured = groups.find((g) => g.key === FEATURED_STUDY && g.runs.length === 2)?.runs ?? null;
 
   const toggle = (runId: string) =>
     setPicked((p) => (p.includes(runId) ? p.filter((id) => id !== runId) : [...p, runId]));
@@ -233,7 +251,10 @@ export default function RunsPage() {
               type="button"
               className={compare ? 'cta-secondary is-on' : 'cta-secondary'}
               aria-pressed={compare}
-              onClick={() => setCompare((c) => !c)}
+              onClick={() => {
+                if (!compare && picked.length === 0 && featured) setPicked(featured.map((r) => r.run_id));
+                setCompare((c) => !c);
+              }}
             >
               {compare ? 'Done comparing' : 'Compare'}
             </button>
@@ -274,41 +295,45 @@ export default function RunsPage() {
         {groups.length > 0 ? (
           <div className="runs-groups">
             {groups.map((g) => {
-              const first = g.runs[0];
-              const name = first.label ? runLabelText(first.label, titles) : 'Single runs';
+              const name = studyTitle(g.key, titles);
+              const pair = g.key === FEATURED_STUDY ? featured : null;
               return (
-                <section key={g.key} className="card runs-group" aria-label={g.key === SINGLES ? 'Results' : `Experiment ${name}`}>
-                  {g.key !== SINGLES ? (
-                    <header className="runs-group-head">
-                      <h2 className="runs-group-title">
-                        {name}
-                        <span className="muted runs-group-count">
-                          {g.runs.length} run{g.runs.length === 1 ? '' : 's'}
-                        </span>
-                      </h2>
-                      {g.experimentId ? (
-                        <span className="runs-group-tools">
-                          {detail === 'detailed' ? <span className="muted mono">{g.experimentId}</span> : null}
-                          <DeleteExperiment experimentId={g.experimentId} name={name} onDeleted={runs.reload} />
-                        </span>
-                      ) : null}
-                    </header>
+                <section
+                  key={g.key}
+                  className={`runs-group${pair ? ' is-featured' : ''}`}
+                  aria-labelledby={`runs-group-${g.key}`}
+                >
+                  <header className="runs-group-head">
+                    <h2 id={`runs-group-${g.key}`} className="runs-group-title">
+                      {name}
+                      <span className="muted runs-group-count">
+                        {g.runs.length} run{g.runs.length === 1 ? '' : 's'}
+                      </span>
+                    </h2>
+                    {pair ? (
+                      <Link className="cta runs-group-cta" to={paths.comparePair(pair[0].run_id, pair[1].run_id)}>
+                        Compare 1 ms with 50 ms delay
+                      </Link>
+                    ) : null}
+                  </header>
+                  {pair ? (
+                    <p className="muted runs-group-lede">
+                      The same strategy on the same data; only the latency (delay) differs. This is the pair the home page is about.
+                    </p>
                   ) : null}
-                  <ul className="runs-list">
+                  <ul className="runs-list card">
                     {g.runs.map((r) => (
                       <RunRow
                         key={r.run_id}
                         run={r}
                         latency={latencies.get(r.run_id)}
                         tools={
-                          g.key === SINGLES ? (
-                            r.experiment_id ? (
-                              <DeleteExperiment
-                                experimentId={r.experiment_id}
-                                name={r.label ? runLabelText(r.label, titles) : r.run_id}
-                                onDeleted={runs.reload}
-                              />
-                            ) : null
+                          r.experiment_id ? (
+                            <DeleteExperiment
+                              experimentId={r.experiment_id}
+                              name={r.label ? runLabelText(r.label, titles) : r.run_id}
+                              onDeleted={runs.reload}
+                            />
                           ) : null
                         }
                         compare={compare}

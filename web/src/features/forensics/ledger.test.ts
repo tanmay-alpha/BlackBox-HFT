@@ -89,7 +89,7 @@ describe('buildLedger', () => {
     const fill = row(rows, 'fill');
     expect(fill.summary).toBe('No fill: cancelled first');
     expect(fact(fill, 'Filled')?.value).toBe('0.000 of 0.010');
-    expect(fact(fill, 'Last exchange status')?.value).toBe('canceled');
+    expect(fact(fill, 'Last exchange status')?.value).toBe('cancelled');
     expect(fact(fill, 'Last exchange status')?.time).toEqual({ ns: 701_000_000, clock: 'exchange' });
     expect(fact(fill, 'First fill')).toBeUndefined();
     const perf = row(rows, 'performance');

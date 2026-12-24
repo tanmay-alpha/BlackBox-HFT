@@ -144,3 +144,21 @@ export function OrderStory({ detail }: { detail: OrderDetail }) {
     </ol>
   );
 }
+
+/** The order's outcome in one plain sentence, from the same record as the steps. */
+export function storySummary(detail: OrderDetail): string {
+  const { order: o, instrument: inst } = detail;
+  if (o.first_fill_ts !== null && o.filled_qty > 0) {
+    const waited =
+      o.queue_ahead_at_entry === null
+        ? ""
+        : o.queue_ahead_at_entry > 0
+          ? `, after waiting behind about ${fmtQty(o.queue_ahead_at_entry, inst)} in the queue`
+          : ", from the front of the queue";
+    return `It ${o.filled_qty >= o.qty ? "traded" : "partly traded"} ${fmtDuration(o.first_fill_ts - o.decision_ts)} after it was placed${waited}.`;
+  }
+  if (o.cancel_sent_ts !== null && o.outcome === "canceled") {
+    return `It never traded: the strategy cancelled it ${fmtDuration(o.cancel_sent_ts - o.decision_ts)} after placing it.`;
+  }
+  return OUTCOME_MEANING[o.outcome];
+}
