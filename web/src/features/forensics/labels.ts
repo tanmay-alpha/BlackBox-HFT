@@ -45,7 +45,7 @@ export function queueModelMeaning(q: QueueModelConfig): string {
 }
 
 export function words(snake: string): string {
-  return snake.replace(/_/g, " ");
+  return snake.replace(/_/g, " ").replace(/\bcanceled\b/g, "cancelled");
 }
 
 /** The explainer's verdict in plain words (the code stays available as a tooltip). */

@@ -11,7 +11,7 @@ import { JsonBlock, Pager, QuantileTable } from '../../components/data';
 import { DataTable, type Column } from '../../components/DataTable';
 import { latencyLabel, ORDER_OUTCOMES, OUTCOME_MEANING, strategyName, tifLabel } from '../../components/describe';
 import {
-  DASH, fmtDuration, fmtInt, fmtMoney, fmtPct, fmtPnl, fmtPrice, fmtQty, fmtTicks, words,
+  DASH, fmtDuration, fmtInt, fmtMoney, fmtPct, fmtPnl, fmtPrice, fmtQty, fmtTicks,
 } from '../../components/fmt';
 import { reasonText, runLabelText, useDemoTitles } from '../../components/labels';
 import { digitsForUnit, fmtNsUtc } from '../../components/ns';
@@ -29,7 +29,7 @@ import { useAccess } from '../../shell/access';
 import { useDetail } from '../../shell/settings';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
-import { outcomeTone } from '../forensics/labels';
+import { outcomeTone, words } from '../forensics/labels';
 import { CopyableHash } from './CopyableHash';
 import { lastPerSecond, TimeSeriesChart } from './TimeSeriesChart';
 import type { ChartSeries } from './TimeSeriesChart';
@@ -482,7 +482,7 @@ function RunMetrics({ metrics: m, instrument: inst }: { metrics: Metrics; instru
     ['Intended', m.orders_intended], ['Submitted', m.orders_submitted],
     ['Risk blocked', m.orders_risk_blocked], ['Refused', m.orders_refused],
     ['Filled', m.orders_filled], ['Partially filled', m.orders_partially_filled],
-    ['Canceled', m.orders_canceled], ['Expired', m.orders_expired],
+    ['Cancelled', m.orders_canceled], ['Expired', m.orders_expired],
     ['Working at end', m.orders_working_at_end], ['Cancels sent', m.cancels_sent],
     ['Cancels rejected', m.cancels_rejected],
   ] as const;
@@ -605,6 +605,8 @@ function AccountCharts({ runId, instrument }: { runId: string; instrument: Instr
 
 const SIDES: readonly Side[] = ['buy', 'sell'];
 
+const SIMPLE_ORDER_COLUMNS: Record<string, true> = { order: true, decision: true, side: true, price: true, qty: true, outcome: true };
+
 /** Blotter filters, page and last opened order in the address, so Back from an order restores them. */
 function useBlotterState() {
   const [params, setParams] = useSearchParams();
@@ -643,10 +645,14 @@ function OrdersBlotter({ runId, instrument }: { runId: string; instrument: Instr
   const qtyUnit = instrument ? undefined : 'base units';
   // The opened order is remembered (replacing this entry) before the order page is pushed.
   const remember = useCallback((orderId: number) => update({ order: orderId }), [update]);
+  const detailed = useDetail() === 'detailed';
 
-  const columns = useMemo<Column<OrderRecord>[]>(() => [
-    { id: 'order', header: 'Order', rowHeader: true, cell: (o) => <Link className="mono" to={paths.order(runId, o.order_id)} tabIndex={-1} onClick={() => remember(o.order_id)}>{o.order_id}</Link>, raw: (o) => String(o.order_id), sortValue: (o) => o.order_id },
-    { id: 'decision', header: 'Decision time', unit: 'local', cell: (o) => <ClockText ns={o.decision_ts} />, raw: (o) => String(o.decision_ts), sortValue: (o) => o.decision_ts },
+  const columns = useMemo<Column<OrderRecord>[]>(() => {
+    const all: Column<OrderRecord>[] = [
+    { id: 'order', header: 'Order', rowHeader: true, cell: (o) => <Link className="mono run-order-link" to={paths.order(runId, o.order_id)} tabIndex={-1} onClick={() => remember(o.order_id)} aria-label={`Order ${o.order_id}`}>{o.order_id}</Link>, raw: (o) => String(o.order_id), sortValue: (o) => o.order_id },
+    detailed
+      ? { id: 'decision', header: 'Decision time', unit: 'local', cell: (o) => <ClockText ns={o.decision_ts} />, raw: (o) => String(o.decision_ts), sortValue: (o) => o.decision_ts }
+      : { id: 'decision', header: 'Placed at', unit: 's', numeric: true, cell: (o) => (o.decision_ts / 1e9).toFixed(3), raw: (o) => String(o.decision_ts), sortValue: (o) => o.decision_ts },
     { id: 'side', header: 'Side', cell: (o) => <SideBadge side={o.side} />, sortValue: (o) => o.side },
     { id: 'price', header: 'Price', unit: priceUnit, numeric: true, cell: (o) => price(o.price_tick, instrument), sortValue: (o) => o.price_tick },
     { id: 'qty', header: 'Qty', unit: qtyUnit, numeric: true, cell: (o) => quantity(o.qty, instrument), sortValue: (o) => o.qty },
@@ -656,7 +662,10 @@ function OrdersBlotter({ runId, instrument }: { runId: string; instrument: Instr
     { id: 'qentry', header: 'Queue ahead at entry', unit: qtyUnit, term: 'queue_position', numeric: true, cell: (o) => quantity(o.queue_ahead_at_entry, instrument), sortValue: (o) => o.queue_ahead_at_entry },
     { id: 'qmin', header: 'Min queue ahead', unit: qtyUnit, term: 'queue_position', numeric: true, cell: (o) => quantity(o.min_queue_ahead, instrument), sortValue: (o) => o.min_queue_ahead },
     { id: 'reason', header: 'Reason', cell: (o) => (o.reason ? <span title={o.reason}>{reasonText(o.reason)}</span> : DASH), sortValue: (o) => o.reason, raw: (o) => o.reason },
-  ], [runId, instrument, priceUnit, qtyUnit, remember]);
+    ];
+    // Simple mode: when, side, price, size and a plain outcome; model internals stay in Detailed.
+    return detailed ? all : all.filter((c) => SIMPLE_ORDER_COLUMNS[c.id]);
+  }, [runId, instrument, priceUnit, qtyUnit, remember, detailed]);
 
   return (
     <Panel
@@ -664,7 +673,7 @@ function OrdersBlotter({ runId, instrument }: { runId: string; instrument: Instr
       basis="modeled"
       flush
       fill
-      caption="Decision time is local-clock time after dataset origin. Queue quantities are estimated queue positions (modeled), not source data. Open an order for its full simulated lifecycle."
+      caption={detailed ? "Decision time is local-clock time after dataset origin. Queue quantities are estimated queue positions (modeled), not source data. Open an order for its full simulated lifecycle." : "Placed at: seconds into the session. Open an order to read what happened to it."}
       actions={
         <>
           <label className="row" htmlFor="run-outcome">Outcome

@@ -44,7 +44,8 @@ import {
   words,
 } from "./labels";
 import { findNeighbours } from "./neighbours";
-import { OrderStory } from "./OrderStory";
+import { OrderStory, storySummary } from "./OrderStory";
+import { useDetail } from "../../shell/settings";
 import type { Neighbours } from "./neighbours";
 import { DecisionContext, EventList, ExplanationSteps, FillsTable, LatencyTable } from "./panels";
 import { EvidenceLedger, LEDGER_HINT } from "./EvidenceLedger";
@@ -107,6 +108,7 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
   const data = detail.data && detail.data.order.order_id === orderId ? detail.data : null;
   const digits = dataset.data ? digitsForUnit(dataset.data.timestamps.input_unit) : 9;
   const phone = usePhone();
+  const detailed = useDetail() === "detailed";
 
   const blotterLink = (
     <Link className="btn" to={paths.run(runId)} title={`Order blotter of run ${runId}`}>
@@ -138,7 +140,7 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
               {openReplay}
               <OrderNav runId={runId} neighbours={neighbours.data} loading={neighbours.loading} compact />
               <details className="ws-more">
-                <summary>Run links</summary>
+                <summary>More actions</summary>
                 <div className="ws-more-body">
                   {neighbours.data && neighbours.data.position !== null ? (
                     <span className="dim mono">
@@ -153,10 +155,12 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
           ) : (
             <>
               {blotterLink}
-              <span className="mono">Order {orderId}</span>
               <OrderNav runId={runId} neighbours={neighbours.data} loading={neighbours.loading} />
               {openReplay}
-              {runLinks}
+              <details className="ws-more">
+                <summary>More actions</summary>
+                <div className="ws-more-body">{runLinks}</div>
+              </details>
             </>
           )
         }
@@ -171,7 +175,8 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
                 {data.order.side === "buy" ? "Buy" : "Sell"} {fmtQty(data.order.qty, data.instrument)} at{" "}
                 {fmtPrice(data.order.price_tick, data.instrument)}
               </h1>
-              <p className="hero-lede">{data.explanation.headline}</p>
+              <p className="hero-lede">{storySummary(data)}</p>
+              {detailed ? <p className="muted detail-only">Model explanation: {data.explanation.headline}</p> : null}
               <p className="note-sim">Simulated results on synthetic market data — not real trading.</p>
             </header>
             <section className="card fx-story-card" aria-labelledby="fx-story-title">
