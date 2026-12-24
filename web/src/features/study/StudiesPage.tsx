@@ -16,6 +16,7 @@ import { Tabs } from '../../components/Tabs';
 import { fmtPct, fmtPnl } from '../../components/fmt';
 import { Badge, Empty, HashText, MoreInfo, Notice, Spinner, useAsync } from '../../components/ui';
 import { feeEffect, latencyEffect, sensitivityRanking } from '../research/investigations';
+import { useDetail } from '../../shell/settings';
 import { useAnnounce } from '../../shell/announce';
 import { Workspace } from '../../shell/Workspace';
 import { CellPanel, selectionTitle } from './CellPanel';
@@ -118,6 +119,9 @@ export default function StudiesPage() {
   return <StudyPage id={entry.id} />;
 }
 
+/** Metrics in quote currency: shown with 2 decimals in the simple view. */
+const QUOTE_METRICS = new Set(['net_pnl', 'fees']);
+
 /** One plain sentence per published study for the index; the full summary stays below it. */
 const INDEX_LEDE: Record<string, string> = {
   'exec-validation': 'How much a simulated market maker’s results depend on assumptions about queue position, delays, fees and market conditions.',
@@ -160,6 +164,8 @@ function StudyIndex() {
 
 /** The study's headline findings in plain words, from the same derivations as Research findings. */
 function KeyFindings({ study }: { study: StudyResult }) {
+  const digits = useDetail() === 'simple' ? 2 : 4;
+  const pnl = (x: number) => fmtPnl(x, digits);
   const lines: ReactNode[] = [];
   const tryLine = (f: () => ReactNode) => {
     try {
@@ -172,8 +178,8 @@ function KeyFindings({ study }: { study: StudyResult }) {
     const r = sensitivityRanking(study, 'net_pnl');
     return (
       <li key="rank">
-        <strong>{r.ranked[0].label}</strong> changes profit after fees (net P&amp;L) the most: by <span className="num">{fmtPnl(r.ranked[0].delta)}</span>{' '}
-        against <span className="num">{fmtPnl(r.baseline.value)}</span> for the baseline.
+        <strong>{r.ranked[0].label}</strong> changes profit after fees (net P&amp;L) the most: by <span className="num">{pnl(r.ranked[0].delta)}</span>{' '}
+        against <span className="num">{pnl(r.baseline.value)}</span> for the baseline.
       </li>
     );
   });
@@ -275,7 +281,10 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
   const announce = useAnnounce();
   const metricParam = params.get('metric');
   const metric = metricParam !== null && METRICS.some((m) => m.key === metricParam) ? metricParam : 'net_pnl';
-  const def = metricDef(metric);
+  const simple = useDetail() === 'simple';
+  const rawDef = metricDef(metric);
+  // Quote-currency figures read with 2 decimals in the simple view; the detailed view keeps 4.
+  const def = simple && QUOTE_METRICS.has(metric) ? { ...rawDef, fmt: (v: number) => v.toFixed(2) } : rawDef;
   const rawCell = params.get('cell');
   const sel = useMemo(() => resolveSelection(study, rawCell), [study, rawCell]);
   const tabParam = params.get('tab');
@@ -574,7 +583,7 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
       <p className="note">Filled orders over submitted orders, as simulated. Not an empirical fill probability.</p>
     </Section>,
     <Section title="Profit before and after fees" id="stc-pnl" labels={sensitivity} key="pnl">
-      <DecompositionChart rows={decomposition(study)} fmt={(v) => v.toFixed(4)} labels={null} pick={pick} />
+      <DecompositionChart rows={decomposition(study)} fmt={(v) => v.toFixed(simple ? 2 : 4)} labels={null} pick={pick} />
       <p className="note">Session totals in quote currency for one simulated session per run; not a return rate and not annualised.</p>
     </Section>,
     <Section title="Results in each market condition" id="stc-regime" key="regime">

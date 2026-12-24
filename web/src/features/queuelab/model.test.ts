@@ -89,7 +89,7 @@ describe('labels', () => {
   it('names models with the hftbacktest families', () => {
     expect(study.models.map(modelLabel)).toEqual([
       'L3 shadow (reconstructed)',
-      'RiskAdverse',
+      'Risk-averse',
       'LogProb',
       'LogProb2',
       'PowerProb n=2',
