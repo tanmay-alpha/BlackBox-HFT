@@ -17,7 +17,7 @@ use bb_data::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, Semaphore};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
@@ -32,6 +32,12 @@ const DEMO_ID: &str = "l3-demo";
 const PAGE_BYTES: usize = 256 * 1024;
 const DEMO_IDLE: Duration = Duration::from_secs(30);
 static DEMO: Mutex<Option<(Arc<Demo>, Instant)>> = Mutex::const_new(None);
+/// Market computations in flight: the lazy build of the workbench and book / event-detail
+/// replays over it. This is the router's own limit, not the shared artefact heavy-read one: the
+/// workbench is one bounded in-memory session, so it is never refused because unrelated run
+/// reads hold every heavy-read permit (the research home opens seven runs and the workbench at
+/// once). A request queues for it; the edge read timeout bounds the wait (then 503 `busy`).
+static WORK: Semaphore = Semaphore::const_new(2);
 
 struct Demo {
     workbench: Workbench,
@@ -240,30 +246,54 @@ pub(super) fn expire_idle() {
     }
 }
 
-async fn demo(state: &Shared) -> Result<Arc<Demo>, ApiError> {
-    let mut cached = DEMO.lock().await;
-    if let Some((demo, used)) = cached.as_mut() {
-        *used = Instant::now();
-        return Ok(demo.clone());
+/// The workbench, built on first use. A build runs in its own task under the [`DEMO`] lock, so
+/// concurrent requests share one build and a cancelled request (client gone, read timeout) does
+/// not discard it: the next request finds it cached.
+async fn demo() -> Result<Arc<Demo>, ApiError> {
+    if let Some(demo) = cached(&mut *DEMO.lock().await) {
+        return Ok(demo);
     }
-    let demo = async {
-        let permit = tokio::time::timeout(std::time::Duration::from_secs(2), state.heavy.clone().acquire_owned())
-            .await.map_err(|_| ApiError::unavailable("busy", 1))?.map_err(ApiError::internal)?;
-        tokio::task::spawn_blocking(move || {
-            let _permit = permit;
-            let config = L3SynthConfig::default();
-            let bytes = l3synth::generate(&config).map_err(ApiError::internal)?;
-            let mut workbench = Workbench::from_bytes("synthetic-l3-demo.itch", &bytes, &config.symbol, 1024)
-                .map_err(ApiError::internal)?;
-            let report = l3::compute(&workbench).map_err(ApiError::internal)?;
-            let examples = workbench.curated_examples().map_err(ApiError::internal)?;
-            // Only the analytics computation consumes these arrays. Book and event detail replay
-            // source frames/checkpoints; retaining both arrays duplicates already computed data.
-            workbench.observations = Vec::new();
-            workbench.l2 = Vec::new();
-            let manifest = &workbench.manifest;
-            let checks = manifest.checks.iter().map(serde_json::to_value).collect::<Result<Vec<_>, _>>()?;
-            let summary = Summary {
+    tokio::spawn(async {
+        let mut slot = DEMO.lock().await;
+        if let Some(demo) = cached(&mut slot) {
+            return Ok(demo);
+        }
+        let _permit = WORK.acquire().await.map_err(ApiError::internal)?;
+        let demo = tokio::task::spawn_blocking(build)
+            .await
+            .map_err(ApiError::internal)??;
+        *slot = Some((demo.clone(), Instant::now()));
+        Ok(demo)
+    })
+    .await
+    .map_err(ApiError::internal)?
+}
+
+fn cached(slot: &mut Option<(Arc<Demo>, Instant)>) -> Option<Arc<Demo>> {
+    let (demo, used) = slot.as_mut()?;
+    *used = Instant::now();
+    Some(demo.clone())
+}
+
+fn build() -> Result<Arc<Demo>, ApiError> {
+    let config = L3SynthConfig::default();
+    let bytes = l3synth::generate(&config).map_err(ApiError::internal)?;
+    let mut workbench =
+        Workbench::from_bytes("synthetic-l3-demo.itch", &bytes, &config.symbol, 1024)
+            .map_err(ApiError::internal)?;
+    let report = l3::compute(&workbench).map_err(ApiError::internal)?;
+    let examples = workbench.curated_examples().map_err(ApiError::internal)?;
+    // Only the analytics computation consumes these arrays. Book and event detail replay
+    // source frames/checkpoints; retaining both arrays duplicates already computed data.
+    workbench.observations = Vec::new();
+    workbench.l2 = Vec::new();
+    let manifest = &workbench.manifest;
+    let checks = manifest
+        .checks
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()?;
+    let summary = Summary {
                 dataset_id: DEMO_ID.into(), dataset_version: manifest.source.sha256.clone(),
                 data_class: "synthetic".into(), symbol: config.symbol.clone(),
                 venue: "SIMULATED (NASDAQ ITCH 5.0 format)".into(),
@@ -276,11 +306,23 @@ async fn demo(state: &Shared) -> Result<Arc<Demo>, ApiError> {
                 generator: serde_json::to_value(config)?,
                 license_note: "Generated by BlackBox; redistributable synthetic bytes. Not observed NASDAQ data. Restricted private artifacts are never served.".into(),
             };
-            Ok::<_, ApiError>(Arc::new(Demo { workbench, report, summary, examples }))
-        }).await.map_err(ApiError::internal)?
-    }.await?;
-    *cached = Some((demo.clone(), Instant::now()));
-    Ok(demo)
+    Ok(Arc::new(Demo {
+        workbench,
+        report,
+        summary,
+        examples,
+    }))
+}
+
+/// Runs `work` over the workbench on the blocking pool under the market limit [`WORK`].
+async fn compute<T: Send + 'static>(
+    demo: Arc<Demo>,
+    work: impl FnOnce(&Demo) -> T + Send + 'static,
+) -> Result<T, ApiError> {
+    let _permit = WORK.acquire().await.map_err(ApiError::internal)?;
+    tokio::task::spawn_blocking(move || work(&demo))
+        .await
+        .map_err(ApiError::internal)
 }
 
 fn response<T: Serialize>(headers: &HeaderMap, value: &T) -> Result<Response, ApiError> {
@@ -291,27 +333,22 @@ fn response<T: Serialize>(headers: &HeaderMap, value: &T) -> Result<Response, Ap
 }
 
 #[utoipa::path(get, operation_id="market_catalogue", path="/market/datasets", tag="market", security((), ("bearer"=[])), responses((status=200,body=Catalogue),(status=503,body=ErrorEnvelope)))]
-pub async fn catalogue(
-    State(state): State<Shared>,
-    _caller: Caller,
-    headers: HeaderMap,
-) -> Result<Response, ApiError> {
+pub async fn catalogue(_caller: Caller, headers: HeaderMap) -> Result<Response, ApiError> {
     response(
         &headers,
         &Catalogue {
-            items: vec![demo(&state).await?.summary.clone()],
+            items: vec![demo().await?.summary.clone()],
         },
     )
 }
 #[utoipa::path(get, operation_id="market_summary", path="/market/datasets/{dataset_id}", tag="market", security((), ("bearer"=[])), params(("dataset_id"=String,Path)), responses((status=200,body=Summary),(status=404,body=ErrorEnvelope)))]
 pub async fn summary(
-    State(state): State<Shared>,
     _caller: Caller,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     valid_id(&id)?;
-    response(&headers, &demo(&state).await?.summary)
+    response(&headers, &demo().await?.summary)
 }
 
 #[derive(Default, Deserialize, IntoParams)]
@@ -376,7 +413,7 @@ pub async fn events(
 ) -> Result<Response, ApiError> {
     valid_id(&id)?;
     let (limit, lo, hi, from) = q.bounds()?;
-    let demo = demo(&state).await?;
+    let demo = demo().await?;
     let filters = format!(
         "market-events|{}|{:?}|{lo:?}|{hi:?}|{from}",
         demo.summary.dataset_version, q.message_type
@@ -443,7 +480,6 @@ pub struct EventDetailQuery {
 }
 #[utoipa::path(get,operation_id="market_event_detail",path="/market/datasets/{dataset_id}/events/{event_index}",tag="market",security((),("bearer"=[])),params(("dataset_id"=String,Path),("event_index"=u64,Path),EventDetailQuery),responses((status=200,body=MarketEventDetail),(status=400,body=ErrorEnvelope),(status=404,body=ErrorEnvelope)))]
 pub async fn event_detail(
-    State(state): State<Shared>,
     _caller: Caller,
     Path((id, index)): Path<(String, String)>,
     Query(q): Query<EventDetailQuery>,
@@ -460,24 +496,14 @@ pub async fn event_detail(
         MAX_DETAIL_ORDERS as i64,
         "orders_per_level",
     )? as usize;
-    let demo = demo(&state).await?;
+    let demo = demo().await?;
     if index >= demo.summary.events {
         return Err(ApiError::not_found("market event"));
     }
-    let permit = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        state.heavy.clone().acquire_owned(),
-    )
-    .await
-    .map_err(|_| ApiError::unavailable("busy", 1))?
-    .map_err(ApiError::internal)?;
-    let demo = Arc::clone(&demo);
-    let detail = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        demo.workbench.event_detail(index, levels, orders)
+    let detail = compute(demo, move |d| {
+        d.workbench.event_detail(index, levels, orders)
     })
-    .await
-    .map_err(ApiError::internal)?
+    .await?
     .map_err(ApiError::internal)?
     .ok_or_else(|| ApiError::not_found("market event"))?;
     response(&headers, &detail)
@@ -485,13 +511,12 @@ pub async fn event_detail(
 
 #[utoipa::path(get,operation_id="market_examples",path="/market/datasets/{dataset_id}/examples",tag="market",security((),("bearer"=[])),params(("dataset_id"=String,Path)),responses((status=200,body=MarketExamples),(status=404,body=ErrorEnvelope)))]
 pub async fn examples(
-    State(state): State<Shared>,
     _caller: Caller,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     valid_id(&id)?;
-    let demo = demo(&state).await?;
+    let demo = demo().await?;
     response(
         &headers,
         &MarketExamples {
@@ -518,7 +543,6 @@ pub struct BookQuery {
 }
 #[utoipa::path(get,operation_id="market_book",path="/market/datasets/{dataset_id}/book",tag="market",security((),("bearer"=[])),params(("dataset_id"=String,Path),BookQuery),responses((status=200,body=MarketBook),(status=400,body=ErrorEnvelope),(status=404,body=ErrorEnvelope)))]
 pub async fn book(
-    State(state): State<Shared>,
     _caller: Caller,
     Path(id): Path<String>,
     Query(q): Query<BookQuery>,
@@ -527,36 +551,25 @@ pub async fn book(
     valid_id(&id)?;
     let levels = bounded_param(q.levels, 5, 20, "levels")? as usize;
     let orders = bounded_param(q.orders_per_level, 20, 100, "orders_per_level")? as usize;
-    let demo = demo(&state).await?;
+    let demo = demo().await?;
     if q.event_index >= demo.summary.events {
         return Err(ApiError::not_found("market event"));
     }
-    let permit = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        state.heavy.clone().acquire_owned(),
-    )
-    .await
-    .map_err(|_| ApiError::unavailable("busy", 1))?
-    .map_err(ApiError::internal)?;
-    let demo = Arc::clone(&demo);
-    let book = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        demo.workbench.book(q.event_index, levels, orders)
+    let book = compute(demo, move |d| {
+        d.workbench.book(q.event_index, levels, orders)
     })
-    .await
-    .map_err(ApiError::internal)?
+    .await?
     .map_err(ApiError::internal)?;
     response(&headers, &book)
 }
 #[utoipa::path(get,operation_id="market_comparison",path="/market/datasets/{dataset_id}/comparison",tag="market",security((),("bearer"=[])),params(("dataset_id"=String,Path)),responses((status=200,body=Comparison),(status=404,body=ErrorEnvelope)))]
 pub async fn comparison(
-    State(state): State<Shared>,
     _caller: Caller,
     Path(id): Path<String>,
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     valid_id(&id)?;
-    response(&headers, &demo(&state).await?.report.comparison)
+    response(&headers, &demo().await?.report.comparison)
 }
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in=Query)]
@@ -566,7 +579,6 @@ pub struct MetricsQuery {
 }
 #[utoipa::path(get,operation_id="market_metrics",path="/market/datasets/{dataset_id}/metrics",tag="market",security((),("bearer"=[])),params(("dataset_id"=String,Path),MetricsQuery),responses((status=200,body=Metrics),(status=400,body=ErrorEnvelope),(status=404,body=ErrorEnvelope)))]
 pub async fn metrics(
-    State(state): State<Shared>,
     _caller: Caller,
     Path(id): Path<String>,
     Query(q): Query<MetricsQuery>,
@@ -577,7 +589,7 @@ pub async fn metrics(
     if max_points < 2 {
         return Err(ApiError::invalid_field("max_points", "must be >=2"));
     }
-    let demo = demo(&state).await?;
+    let demo = demo().await?;
     let metrics = &demo.report.metrics;
     let series = l3::downsampled(&metrics.series, max_points);
     response(
