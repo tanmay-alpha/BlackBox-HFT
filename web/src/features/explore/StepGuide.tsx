@@ -1,6 +1,6 @@
-// Content of the four guided steps. Each step reads stored results only and drives the shared
-// page state (selected order, replay time) through callbacks. Server-written technical prose
-// (strategy reasons, tick numbers, comparison notes) is kept behind "Technical details".
+// Content of the three guided steps and the method section. Each step reads stored results only
+// and drives the shared page state (selected order, replay time) through callbacks. Server-written
+// technical prose (strategy reasons, tick numbers, comparison notes) is kept behind "More".
 
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,7 +11,7 @@ import { EXCHANGE_MODEL_INFO, QUEUE_MODEL_INFO, STRATEGY_INFO, fractionToBps, la
 import { DASH, fmtDuration, fmtInt, fmtNum, fmtPrice, fmtQty, fmtSigned, humanizeNsText, words } from '../../components/fmt';
 import { replayPhrase } from '../../components/evidence';
 import { configValueText, pathLabel, valueLabel } from '../../components/labels';
-import { BasisBadge, HashText, Notice, Spinner, type AsyncResult } from '../../components/ui';
+import { BasisBadge, HashText, MoreInfo, Spinner, type AsyncResult } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { divergences, PNL_IDENTITY_TOLERANCE } from './story';
 import { EquityPanel } from './EquityPanel';
@@ -20,10 +20,9 @@ import { Results } from './Results';
 import { fmtSec, pairClassText, pairSides, type AnswerSummary, type Experiment, type Focus, type ScenarioKey } from './data';
 
 export const STEPS = [
-  { n: 1, title: 'Result', hint: 'Fills, fees and P&L in both scenarios' },
-  { n: 2, title: 'Where they first differ', hint: 'The first order that played out differently' },
-  { n: 3, title: 'The order, step by step', hint: 'What happened to it in each scenario' },
-  { n: 4, title: 'Assumptions & limits', hint: 'What the model assumes and cannot show' },
+  { n: 1, title: 'The result', hint: 'Fills, fees and profit in both runs' },
+  { n: 2, title: 'Where the two runs first differ', hint: 'The first order that played out differently' },
+  { n: 3, title: 'Follow one order', hint: 'What happened to it in each run' },
 ] as const;
 
 export interface StepGuideProps {
@@ -48,7 +47,6 @@ export function StepGuide(props: StepGuideProps) {
       {step === 1 ? <ResultStep {...props} /> : null}
       {step === 2 ? <DivergenceStep {...props} /> : null}
       {step === 3 ? <OrderStep {...props} /> : null}
-      {step === 4 ? <AssumptionsStep {...props} /> : null}
     </>
   );
 }
@@ -61,17 +59,21 @@ function ResultStep({ exp, summary, names, focus, t, onPick }: StepGuideProps) {
   const { first } = divergences(story);
   return (
     <>
-      <p className="ex-lead">{summary.headline}</p>
-      {summary.split ? <p>{summary.split}</p> : null}
+      <p className="ex-lead">{summary.gap ?? summary.headline}</p>
+      {summary.split ? <p className="muted detail-only">{summary.split}</p> : null}
+
+      <h3 className="ex-h3">Profit and loss over the whole run</h3>
+      <EquityPanel story={story} names={names} focus={focus} t={t} divergenceTs={first?.decision_ts ?? null} onPick={onPick} />
+
       {story.comparison ? (
-        <Results story={story} names={names} focus={focus} />
+        <MoreInfo summary="All results in a table">
+          <Results story={story} names={names} focus={focus} />
+        </MoreInfo>
       ) : (
-        <Notice tag="NO COMPARISON">
-          No stored comparison of these two runs is published, so per-measure differences and divergences cannot be shown.
-        </Notice>
+        <p className="muted">No stored comparison of these two runs is published, so per-measure differences and divergences cannot be shown.</p>
       )}
 
-      <h3 className="ex-h3">Where the net result comes from</h3>
+      <MoreInfo summary="Where the net result comes from">
       <div className="ex-scroll-x">
         <table className="ex-table">
           <caption className="ex-table-cap">
@@ -115,9 +117,7 @@ function ResultStep({ exp, summary, names, focus, t, onPick }: StepGuideProps) {
           </tbody>
         </table>
       </div>
-
-      <h3 className="ex-h3">Equity over the whole run</h3>
-      <EquityPanel story={story} names={names} focus={focus} t={t} divergenceTs={first?.decision_ts ?? null} onPick={onPick} />
+      </MoreInfo>
     </>
   );
 }
@@ -137,8 +137,8 @@ const CLASS_ORDER: PairClass[] = [
 
 function sideLine(d: DecisionOutcome | null, inst: InstrumentMeta): string {
   if (!d) return 'Not decided in this scenario.';
-  const parts = [d.exch_arrival_ts === null ? 'never reached the exchange' : `reached the exchange at ${fmtSec(d.exch_arrival_ts, 6)}`];
-  if (d.first_fill_ts !== null) parts.push(`filled ${fmtQty(d.filled_qty, inst)} at ${fmtSec(d.first_fill_ts, 6)}`);
+  const parts = [d.exch_arrival_ts === null ? 'never reached the exchange' : `reached the exchange at ${fmtSec(d.exch_arrival_ts, 3)}`];
+  if (d.first_fill_ts !== null) parts.push(`filled ${fmtQty(d.filled_qty, inst)} at ${fmtSec(d.first_fill_ts, 3)}`);
   else parts.push(words(d.outcome));
   return `${parts.join(', ')}.`;
 }
@@ -181,7 +181,7 @@ function PairCard({ exp, pair, title, names, selected, onSelect }: { exp: Experi
         ) : null}
       </dl>
       <button type="button" className="btn-primary ex-cta" aria-pressed={selected} onClick={onSelect}>
-        {selected ? `Order ${pair.order_id} is in the replay` : `Jump the replay to order ${pair.order_id}`}
+        {selected ? `Order ${pair.order_id} is in the replay` : `Show order ${pair.order_id} in the replay`}
       </button>
     </section>
   );
@@ -191,18 +191,21 @@ function DivergenceStep({ exp, names, orderId, onSelectOrder }: StepGuideProps) 
   const { first, firstOutcome } = divergences(exp.story);
   const al = exp.story.comparison?.alignment ?? null;
   if (!al) {
-    return (
-      <Notice tag="NO ALIGNMENT">
-        The stored comparison does not align the two runs order by order, so there is no first divergence to show.
-      </Notice>
-    );
+    return <p className="muted">The stored comparison does not match the two runs order by order, so there is no first difference to show.</p>;
   }
   return (
     <>
       <p className="ex-lead">
-        Both scenarios run the same strategy on the same recorded market. Each order is matched with the order from the same decision slot in the
-        other scenario; the first pair that is not identical is where the scenarios start to differ.
+        Both runs use the same strategy on the same market. Each order is matched with its twin in the other run; the first pair that is not
+        identical is where the two runs start to drift apart.
       </p>
+      {first ? (
+        <p>
+          <button type="button" className="cta ex-cta" onClick={() => onSelectOrder(first.order_id, first.decision_ts)}>
+            Show the first difference
+          </button>
+        </p>
+      ) : null}
       <div className="ex-pairs">
         {first ? (
           <PairCard exp={exp} pair={first} title="First difference of any kind" names={names} selected={orderId === first.order_id} onSelect={() => onSelectOrder(first.order_id, first.decision_ts)} />
@@ -221,10 +224,10 @@ function DivergenceStep({ exp, names, orderId, onSelectOrder }: StepGuideProps) 
         ) : null}
       </div>
       <p className="ex-note">
-        After the first divergence the strategy may see a different position and different open orders, so later differences can be knock-on
-        effects of the first one rather than separate effects of latency.
+        After the first difference the strategy may hold a different position and different open orders, so later differences can be knock-on
+        effects of the first one rather than separate effects of the delay.
       </p>
-      <h3 className="ex-h3">How all matched orders compare</h3>
+      <MoreInfo summary="How all matched orders compare">
       <table className="ex-table">
         <thead>
           <tr>
@@ -243,6 +246,7 @@ function DivergenceStep({ exp, names, orderId, onSelectOrder }: StepGuideProps) 
           ))}
         </tbody>
       </table>
+      </MoreInfo>
     </>
   );
 }
@@ -269,7 +273,7 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
       <div className="ex-row" role="group" aria-label="Choose an order">
         {candidates.map((p) => (
           <button key={p.order_id} type="button" aria-pressed={orderId === p.order_id} onClick={() => onSelectOrder(p.order_id, p.decision_ts)}>
-            Order {p.order_id} ({p === first ? 'first difference' : 'first decision or fill difference'})
+            Order {p.order_id} ({p === first ? 'first difference' : 'first difference in a fill'})
           </button>
         ))}
         <form
@@ -279,7 +283,7 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
             submit();
           }}
         >
-          <label htmlFor="ex-order-id">Other order</label>
+          <label htmlFor="ex-order-id">Other order number</label>
           <input id="ex-order-id" inputMode="numeric" size={6} value={draft} onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))} />
           <button type="submit" disabled={draft === ''}>
             Show
@@ -321,18 +325,17 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
             {detail ? (
               <>
                 <p className="ex-lead">{humanizeNsText(detail.explanation.headline)}</p>
-                <p>
-                  The panel “Order {orderId} in both scenarios” shows when each step happened in both scenarios. The full reasoning recorded by the simulator,
-                  step by step and in its own technical wording, is below.
-                </p>
-                <h3 className="ex-h3">Caveats for this order</h3>
-                <ul className="ex-list">
-                  {detail.explanation.caveats.map((c) => (
-                    <li key={c}>{humanizeNsText(c)}</li>
-                  ))}
-                </ul>
-                <details className="ex-details">
-                  <summary>Technical details: the recorded reasoning, step by step</summary>
+                <p className="muted">The panel “Order {orderId} in both scenarios” in the replay below shows when each step happened in both runs.</p>
+                {detail.explanation.caveats.length > 0 ? (
+                  <MoreInfo summary="Caveats for this order">
+                    <ul className="ex-list">
+                      {detail.explanation.caveats.map((c) => (
+                        <li key={c}>{humanizeNsText(c)}</li>
+                      ))}
+                    </ul>
+                  </MoreInfo>
+                ) : null}
+                <MoreInfo summary="The simulator’s reasoning, step by step">
                   <ol className="ex-list">
                     {detail.explanation.steps.map((s, i) => {
                       const ts = s.event_seqs.map((q) => tsOfSeq.get(q)).find((v): v is number => v !== undefined);
@@ -341,14 +344,14 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
                           <BasisBadge basis={s.basis} /> <span>{humanizeNsText(s.statement)}</span>{' '}
                           {ts !== undefined ? (
                             <button type="button" className="btn-link" onClick={() => onPick(ts)}>
-                              Show {fmtSec(ts, 6)} in the replay
+                              Show {fmtSec(ts, 3)} in the replay
                             </button>
                           ) : null}
                         </li>
                       );
                     })}
                   </ol>
-                </details>
+                </MoreInfo>
                 <p>
                   <Link to={paths.order(tab === 'fast' ? exp.story.fast.runId : exp.story.slow.runId, orderId)}>
                     Open the full forensics page for order {orderId} ({names[tab]}) &rarr;
@@ -358,7 +361,7 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
             ) : (
               <p className="ex-muted">
                 The {names[tab]} scenario has no order {orderId}: the two runs&rsquo; decision sequences differ by this point, so this decision exists only
-                in the other scenario. Differences after the first divergence may be knock-on effects.
+                in the other scenario. Differences after the first difference may be knock-on effects.
               </p>
             )}
           </div>
@@ -368,9 +371,9 @@ function OrderStep({ exp, names, focus, orderId, order, onSelectOrder, onPick }:
   );
 }
 
-// ----- 4 Assumptions ----------------------------------------------------------------------
+// ----- Method and limits (behind "More" at the foot of the page) ---------------------------
 
-function AssumptionsStep({ exp, names }: StepGuideProps) {
+export function Method({ exp, names }: { exp: Experiment; names: Record<ScenarioKey, string> }) {
   const { story, dataset } = exp;
   const cfg = story.fast.run.config;
   const e = cfg.execution;
@@ -386,7 +389,7 @@ function AssumptionsStep({ exp, names }: StepGuideProps) {
         participants’ behaviour (no market impact).
       </p>
 
-      <h3 className="ex-h3">What differs between the scenarios</h3>
+      <h3 className="ex-h3">What differs between the two runs</h3>
       <table className="ex-table">
         <thead>
           <tr>
@@ -457,7 +460,7 @@ function AssumptionsStep({ exp, names }: StepGuideProps) {
         ) : null}
       </ul>
 
-      <details className="ex-details">
+      <details className="ex-details detail-only">
         <summary>Technical details and identifiers</summary>
         <dl className="ex-dl ex-dl-wide">
           <dt>Runs</dt>

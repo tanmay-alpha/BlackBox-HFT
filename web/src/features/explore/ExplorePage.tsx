@@ -1,18 +1,18 @@
-// The public latency experiment, the console's landing page (`/`): "What changes when a
-// market-making strategy receives and executes orders more slowly?" A compact header (question,
-// data basis, scenario identity, one-line answer and the comparison row) keeps the synchronized
-// replay (chart and book at one shared time) above the fold; the order lifecycle in both scenarios
-// follows it, then the window orders and a compact four-step guide. All view state (step,
+// The public latency experiment (`/experiment`): "What happens when a trading strategy reacts 50×
+// slower?" The plain question and a one-sentence answer, the two runs as side-by-side cards, a
+// three-step guide (result, first difference, follow one order), then the synchronized replay
+// (chart and book at one shared time), the order lifecycle in both runs and the window's orders;
+// method and caveats sit behind "More" disclosures. All view state (step,
 // scenario filter, order, replay time, chart/book tab) lives in the URL query, so leaving for the
 // forensics page and coming back restores the same view; the page's scroll position is restored too.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
-import { Spinner, useAsync } from '../../components/ui';
+import { MoreInfo, Spinner, useAsync } from '../../components/ui';
 import { useAnnounce } from '../../shell/announce';
 import { paths } from '../../shell/paths';
-import { useSettings } from '../../shell/settings';
+import { useDetail, useSettings } from '../../shell/settings';
 import { useDocumentTitle } from '../../shell/Workspace';
 import { divergences, loadMoment, momentWindow, StoryUnavailable, type Moment, type MomentWindow } from './story';
 import {
@@ -22,6 +22,8 @@ import {
   loadOrderById,
   pairClassText,
   PairIndex,
+  plainAnswer,
+  plainQuestion,
   scenarioName,
   shows,
   windowOrders,
@@ -32,12 +34,11 @@ import {
 import { LifecyclePanel } from './LifecyclePanel';
 import { PlainError } from './PlainError';
 import { ReplayPanel } from './ReplayPanel';
-import { ResultStrip } from './Results';
-import { StepGuide, STEPS } from './StepGuide';
+import { ScenarioCards } from './Results';
+import { Method, StepGuide, STEPS } from './StepGuide';
 import { WindowOrders } from './WindowOrders';
 import './explore.css';
 
-const QUESTION = 'What changes when a market-making strategy receives and executes orders more slowly?';
 /** Replay window around the shared time (≤ 1 s keeps one window's market and timelines small). */
 const BEFORE_NS = 250_000_000;
 const AFTER_NS = 600_000_000;
@@ -47,7 +48,7 @@ const SCROLL_KEY = 'bb.explore.scroll.v1';
 function useViewState() {
   const [params, setParams] = useSearchParams();
   const stepRaw = Number(params.get('step'));
-  const step = Number.isInteger(stepRaw) && stepRaw >= 1 && stepRaw <= 4 ? stepRaw : 1;
+  const step = Number.isInteger(stepRaw) && stepRaw >= 1 && stepRaw <= STEPS.length ? stepRaw : 1;
   const sc = params.get('scenario');
   const focus: Focus = sc === 'fast' || sc === 'slow' ? sc : 'both';
   const orderRaw = params.get('order');
@@ -84,7 +85,7 @@ export default function ExplorePage() {
         <Loaded exp={exp.data} scroller={scroller} />
       ) : (
         <>
-          <Header />
+          <Header question={plainQuestion(null)} />
           <div className="ex-state">
             {exp.error ? (
               exp.error instanceof StoryUnavailable ? (
@@ -107,30 +108,13 @@ export default function ExplorePage() {
   );
 }
 
-function Header({ answer, actions }: { answer?: ReactNode; actions?: ReactNode }) {
+function Header({ question, answer }: { question: string; answer?: ReactNode }) {
   return (
-    <header className="ex-head">
-      <div className="ex-head-top">
-        <p className="ex-flags">
-          <span className="ex-eyebrow">Latency experiment</span>
-          <span className="ex-flag ex-flag-data">Synthetic data</span>
-          <span className="ex-flag">Simulated replay</span>
-          <span className="ex-flag">No market impact</span>
-        </p>
-        {actions ? (
-          <details className="ex-head-actions">
-            <summary>Research views</summary>
-            <div>
-              {actions}
-              <Link className="btn" to={paths.research()}>
-                Research home: five investigations
-              </Link>
-            </div>
-          </details>
-        ) : null}
-      </div>
-      <h1 className="ex-question">{QUESTION}</h1>
-      {answer}
+    <header className="hero ex-head">
+      <p className="hero-eyebrow ex-eyebrow">Latency experiment</p>
+      <h1 className="hero-title ex-question">{question}</h1>
+      {answer ? <p className="hero-lede ex-answer">{answer}</p> : null}
+      <p className="note-sim ex-note-sim">Simulated results on synthetic market data — not real trading.</p>
     </header>
   );
 }
@@ -147,6 +131,7 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
   const { update } = view;
   const announce = useAnnounce();
   const { settings } = useSettings();
+  const detail = useDetail();
   const location = useLocation();
 
   const names = useMemo(() => ({ fast: scenarioName(story.fast), slow: scenarioName(story.slow) }), [story]);
@@ -282,9 +267,9 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
   const stepButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const goStep = useCallback(
     (n: number, focusButton = false) => {
-      const s = Math.min(4, Math.max(1, n));
+      const s = Math.min(STEPS.length, Math.max(1, n));
       update({ step: s });
-      announce(`Step ${s} of 4: ${STEPS[s - 1].title}.`);
+      announce(`Step ${s} of ${STEPS.length}: ${STEPS[s - 1].title}.`);
       if (focusButton) stepButtons.current[s - 1]?.focus();
     },
     [update, announce],
@@ -306,7 +291,7 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
     const moves: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
     if (e.key in moves) goStep(view.step + moves[e.key], true);
     else if (e.key === 'Home') goStep(1, true);
-    else if (e.key === 'End') goStep(4, true);
+    else if (e.key === 'End') goStep(STEPS.length, true);
     else return;
     e.preventDefault();
   };
@@ -348,8 +333,8 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
   const end = exp.dataset.end;
   const marks = useMemo(() => {
     const m = new Map<number, string>();
-    if (firstOutcome) m.set(firstOutcome.order_id, 'first outcome divergence');
-    if (first) m.set(first.order_id, 'first divergence');
+    if (firstOutcome) m.set(firstOutcome.order_id, 'first fill difference');
+    if (first) m.set(first.order_id, 'first difference');
     return m;
   }, [first, firstOutcome]);
 
@@ -365,10 +350,10 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
           </h2>
           {view.order === null ? (
             <div className="ex-empty">
-              <p>No order selected yet. Start with the first order whose handling differs between the scenarios, or pick any order in the replay.</p>
+              <p>No order selected yet. Start with the first order that played out differently in the two runs, or pick any order in the replay.</p>
               {first ? (
                 <button type="button" className="ex-cta" onClick={() => selectOrder(first.order_id, first.decision_ts, 'jump')}>
-                  Show the first divergence (order {first.order_id})
+                  Follow the first difference (order {first.order_id})
                 </button>
               ) : (
                 <p>The stored comparison has no divergence.</p>
@@ -386,41 +371,96 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
 
   return (
     <>
-      <Header
-        answer={
-          <div className="ex-answer">
-            <div className="ex-conclusion">
-              <p className="ex-ident">
-                <span className="ex-swatch ex-swatch-fast" aria-hidden="true" /> {names.fast} vs <span className="ex-swatch ex-swatch-slow" aria-hidden="true" />{' '}
-                {names.slow} order latency; same strategy, same market ({exp.dataset.title}).
-              </p>
-              <p className="ex-headline">{summary.headline}</p>
-              <details className="ex-answer-detail">
-                <summary>Why?</summary>
-                <p>
-                  {summary.gap ?? ''} A smaller loss is still a loss. This is one strategy on one synthetic dataset, replayed without market impact;
-                  it does not show that slower (or faster) execution is better in general.
-                </p>
-              </details>
-            </div>
-            <ResultStrip story={story} names={names} />
+      <Header question={plainQuestion(story)} answer={plainAnswer(summary, names)} />
+
+      <div className="ex-section ex-results-sec">
+        <ScenarioCards story={story} names={names} />
+        <p className="ex-same muted">
+          Same strategy, same market ({exp.dataset.title}); only the delay (latency) between the strategy and the exchange differs.
+        </p>
+        <MoreInfo summary={summary.fast.net < 0 && summary.slow.net < 0 ? 'Why do both lose money?' : 'Where does the difference come from?'}>
+          <p>
+            {summary.gap ?? ''} A smaller loss is still a loss. This is one strategy on one synthetic dataset, replayed without market impact (the
+            simulated orders never move the market); it does not show that slower (or faster) execution is better in general.
+          </p>
+        </MoreInfo>
+      </div>
+
+      <section className="ex-section ex-guide" aria-labelledby="ex-guide-title">
+        <h2 id="ex-guide-title" className="ex-sec-title">
+          Explore it in three steps
+        </h2>
+        <nav aria-label="Guided steps">
+          <ol className="ex-steps" onKeyDown={onStepsKey}>
+            {STEPS.map((s, i) => (
+              <li key={s.n}>
+                <button
+                  ref={(el) => {
+                    stepButtons.current[i] = el;
+                  }}
+                  type="button"
+                  className="ex-step"
+                  aria-current={view.step === s.n ? 'step' : undefined}
+                  tabIndex={view.step === s.n ? 0 : -1}
+                  onClick={() => goStep(s.n)}
+                >
+                  <span className="ex-step-n" aria-hidden="true">
+                    {s.n}
+                  </span>
+                  <span>
+                    <span className="ex-step-title">{s.title}</span>
+                    <span className="ex-step-hint">{s.hint}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+          {settings.singleKeys ? (
+            <p className="ex-kbd-hint">
+              Arrow keys move between steps; <kbd>[</kbd> and <kbd>]</kbd> work anywhere on the page.
+            </p>
+          ) : null}
+        </nav>
+        <div className="card ex-guide-body">
+          <h3 className="ex-guide-title">
+            <span className="ex-muted">Step {view.step} of {STEPS.length}</span> {STEPS[view.step - 1].title}
+          </h3>
+          <StepGuide
+            exp={exp}
+            step={view.step}
+            summary={summary}
+            names={names}
+            focus={view.focus}
+            t={t}
+            orderId={view.order}
+            order={order}
+            onSelectOrder={(id, ts) => selectOrder(id, ts, 'jump')}
+            onPick={pick}
+          />
+          <div className="ex-guide-nav">
+            {view.step > 1 ? (
+              <button type="button" onClick={() => goStep(view.step - 1)}>
+                &larr; {STEPS[view.step - 2].title}
+              </button>
+            ) : null}
+            {view.step < STEPS.length ? (
+              <button type="button" className="ex-guide-next" onClick={() => goStep(view.step + 1)}>
+                Next: {STEPS[view.step].title} &rarr;
+              </button>
+            ) : null}
           </div>
-        }
-        actions={
-          <>
-            <Link className="btn" to={paths.comparePair(story.fast.runId, story.slow.runId)}>
-              Stored comparison
-            </Link>
-            <Link className="btn" to={paths.compareSet({ runs, demo: story.demo.id })}>
-              Detailed research mode
-            </Link>
-          </>
-        }
-      />
+        </div>
+      </section>
+
+      <div className="ex-section ex-replay-intro">
+        <h2 className="ex-sec-title">Watch the market replay</h2>
+        <p className="muted">
+          The price chart and the order book move together. Click any point in the chart to jump there, or a marker to follow that order.
+        </p>
+      </div>
 
       <nav ref={barRef} className="ex-bar" aria-label="Replay controls">
-        <div className="ex-group ex-segs" role="group" aria-label="Scenarios shown">
-          <span className="ex-group-label">Scenario</span>
+        <div className="ex-segs" role="group" aria-label="Scenarios shown">
           {(['both', 'fast', 'slow'] as const).map((k) => (
             <button
               key={k}
@@ -442,38 +482,33 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
             </button>
           ))}
         </div>
-        <div className="ex-group" role="group" aria-label="Jump to a divergence">
+        <div className="ex-group" role="group" aria-label="Jump to an order">
           <button
             type="button"
-            className="btn-primary ex-first"
+            className="ex-first"
             disabled={!first}
             onClick={() => first && selectOrder(first.order_id, first.decision_ts, 'jump')}
-            title="The earliest order whose timing or outcome differs between the scenarios"
+            title="The earliest order whose timing or outcome differs between the two runs"
           >
-            First divergence{first ? ` · ${fmtSec(first.decision_ts, 3)}` : ''}
+            First difference{first ? ` · ${fmtSec(first.decision_ts, 3)}` : ''}
+          </button>
+          {detail === 'detailed' ? (
+            <button
+              type="button"
+              disabled={!firstOutcome}
+              onClick={() => firstOutcome && selectOrder(firstOutcome.order_id, firstOutcome.decision_ts, 'jump')}
+              title="The earliest order whose decision or fills differ"
+            >
+              First different fill{firstOutcome ? ` · ${fmtSec(firstOutcome.decision_ts, 3)}` : ''}
+            </button>
+          ) : null}
+          <button type="button" onClick={() => stepOrder('prev')} disabled={!momentRes.data} aria-label="Previous order">
+            ← Previous
+          </button>
+          <button type="button" onClick={() => stepOrder('next')} disabled={!momentRes.data} aria-label="Next order">
+            Next →
           </button>
         </div>
-        <details className="ex-replay-tools">
-          <summary>Replay tools</summary>
-          <div className="ex-group" role="group" aria-label="Other divergences">
-          <button
-            type="button"
-            disabled={!firstOutcome}
-            onClick={() => firstOutcome && selectOrder(firstOutcome.order_id, firstOutcome.decision_ts, 'jump')}
-            title="The earliest order whose decision or fills differ"
-          >
-            First different outcome{firstOutcome ? ` · ${fmtSec(firstOutcome.decision_ts, 3)}` : ''}
-          </button>
-        </div>
-        <div className="ex-group" role="group" aria-label="Step through orders">
-          <button type="button" onClick={() => stepOrder('prev')} disabled={!momentRes.data}>
-            ← Previous order
-          </button>
-          <button type="button" onClick={() => stepOrder('next')} disabled={!momentRes.data}>
-            Next order →
-          </button>
-        </div>
-        </details>
         {split ? seek : null}
       </nav>
 
@@ -500,7 +535,7 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
 
         <section className="ex-orders-sec ex-panel" aria-labelledby="ex-orders-title">
           <div className="ex-panel-head">
-            <h2 id="ex-orders-title">Orders in this window</h2>
+            <h2 id="ex-orders-title">Orders in this part of the replay</h2>
             {pairIndex && !classesWanted ? (
               <button type="button" className="btn-link" onClick={() => setClassesWanted(true)}>
                 Show how each order compares
@@ -526,76 +561,16 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
         </section>
       </div>
 
-      <section className="ex-guide ex-panel" aria-labelledby="ex-guide-title">
-        <h2 id="ex-guide-title" className="visually-hidden">
-          Guide
-        </h2>
-        <nav aria-label="Guided steps">
-          <ol className="ex-steps" onKeyDown={onStepsKey}>
-            {STEPS.map((s, i) => (
-              <li key={s.n}>
-                <button
-                  ref={(el) => {
-                    stepButtons.current[i] = el;
-                  }}
-                  type="button"
-                  className="ex-step"
-                  aria-current={view.step === s.n ? 'step' : undefined}
-                  tabIndex={view.step === s.n ? 0 : -1}
-                  onClick={() => goStep(s.n)}
-                >
-                  <span className="ex-step-n" aria-hidden="true">
-                    {s.n}
-                  </span>
-                  <span>
-                    <span className="ex-step-title">{s.title}</span>
-                    <span className="visually-hidden">{s.hint}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          {settings.singleKeys ? (
-            <p className="ex-kbd-hint">
-              Arrow keys move between steps; <kbd>[</kbd> and <kbd>]</kbd> work anywhere on the page.
-            </p>
-          ) : null}
-        </nav>
-        <div className="ex-guide-body">
-          <h3 className="ex-guide-title">
-            <span className="ex-muted">Step {view.step} of 4</span> {STEPS[view.step - 1].title}
-          </h3>
-          <StepGuide
-            exp={exp}
-            step={view.step}
-            summary={summary}
-            names={names}
-            focus={view.focus}
-            t={t}
-            orderId={view.order}
-            order={order}
-            onSelectOrder={(id, ts) => selectOrder(id, ts, 'jump')}
-            onPick={pick}
-          />
-          <div className="ex-guide-nav">
-            {view.step > 1 ? (
-              <button type="button" onClick={() => goStep(view.step - 1)}>
-                &larr; {STEPS[view.step - 2].title}
-              </button>
-            ) : null}
-            {view.step < 4 ? (
-              <button type="button" onClick={() => goStep(view.step + 1)}>
-                Next: {STEPS[view.step].title} &rarr;
-              </button>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      <footer className="ex-foot">
-        Simulated replay of a synthetic dataset. Simulated orders do not affect the generated market events; results do not predict live
-        performance, and a smaller loss is not a profit. <Link to={paths.overview()}>All experiments</Link>
-      </footer>
+      <div className="ex-section ex-method">
+        <MoreInfo summary="Method, assumptions and limits">
+          <Method exp={exp} names={names} />
+        </MoreInfo>
+        <p className="ex-deeper">
+          Go deeper: <Link to={paths.comparePair(story.fast.runId, story.slow.runId)}>the stored comparison</Link> ·{' '}
+          <Link to={paths.compareSet({ runs, demo: story.demo.id })}>detailed research view</Link> ·{' '}
+          <Link to={paths.research()}>research home</Link> · <Link to={paths.overview()}>all experiments</Link>
+        </p>
+      </div>
     </>
   );
 }

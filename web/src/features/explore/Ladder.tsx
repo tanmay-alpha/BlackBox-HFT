@@ -22,7 +22,7 @@ const ROWS = 6;
 
 export function Ladder({ frame, t, inst, resting, focus, names, selected, onSelectOrder }: LadderProps) {
   if (!frame || frame.bids.length === 0 || frame.asks.length === 0) {
-    return <p className="ex-muted">No two-sided book at {fmtSec(t, 4)}.</p>;
+    return <p className="ex-muted">No buy and sell prices at {fmtSec(t, 3)}.</p>;
   }
   const asks = frame.asks.slice(0, ROWS).reverse();
   const bids = frame.bids.slice(0, ROWS);
@@ -61,8 +61,8 @@ export function Ladder({ frame, t, inst, resting, focus, names, selected, onSele
   return (
     <div className="ex-ladder">
       <p className="ex-muted">
-        Reconstructed book (synthetic data) at <span className="ex-num">{fmtSec(frame.ts, 4)}</span>, the last change at or before the replay time. Chips are
-        simulated resting orders.
+        Waiting sell orders (asks, top) and buy orders (bids, bottom) at <span className="ex-num">{fmtSec(frame.ts, 3)}</span>. Labelled chips are the strategy’s own
+        simulated orders.
       </p>
       <table className="ex-table ex-ladder-table">
         <caption className="visually-hidden">Reconstructed order book with simulated resting orders</caption>
@@ -70,7 +70,7 @@ export function Ladder({ frame, t, inst, resting, focus, names, selected, onSele
           <tr>
             <th scope="col">Price</th>
             <th scope="col">Size</th>
-            <th scope="col">Simulated orders</th>
+            <th scope="col">Our orders</th>
           </tr>
         </thead>
         <tbody>

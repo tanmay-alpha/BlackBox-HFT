@@ -157,11 +157,11 @@ function EquityChart({ pages, names, focus, t, divergenceTs, onPick }: EquityPan
         ))}
         {divergenceTs !== null ? (
           <span className="ex-key ex-key-div">
-            <span className="ex-key-line" /> first divergence
+            <span className="ex-key-line" /> first difference
           </span>
         ) : null}
         <span className="ex-key ex-key-now">
-          <span className="ex-key-line" /> replay time
+          <span className="ex-key-line" /> now
         </span>
       </div>
       <div ref={attach} className="ex-equity-stage">
@@ -210,10 +210,12 @@ function EquityChart({ pages, names, focus, t, divergenceTs, onPick }: EquityPan
         ) : null}
       </div>
       <p className="ex-muted">
-        {page
-          ? `Downsampled by the server to ${fmtInt(page.items.length)} buckets${page.downsampled && page.bucket_ns !== null ? ` of ${fmtDuration(page.bucket_ns)}` : ''}; the light band is each bucket’s low-to-high range.`
-          : 'Every recorded sample is drawn.'}{' '}
-        Click the chart to move the replay time there; the slider above does the same from the keyboard.
+        Click the chart to move the replay there.{' '}
+        <span className="detail-only">
+          {page
+            ? `Downsampled by the server to ${fmtInt(page.items.length)} buckets${page.downsampled && page.bucket_ns !== null ? ` of ${fmtDuration(page.bucket_ns)}` : ''}; the light band is each bucket’s low-to-high range.`
+            : 'Every recorded sample is drawn.'}
+        </span>
       </p>
     </>
   );

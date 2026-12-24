@@ -107,10 +107,11 @@ export function ReplayPanel({ inst, names, moment, loading, error, onRetry, t, f
       >
         <div className="ex-replay-head">
           <h2 id="ex-replay-title">
-            Market replay{moment ? ` ${fmtSec(moment.window.t0, 3)} – ${fmtSec(moment.window.t1, 3)}` : ''}
+            Price chart{moment ? <span className="ex-muted"> {fmtSec(moment.window.t0, 3)} – {fmtSec(moment.window.t1, 3)}</span> : null}
           </h2>
           <span className="ex-time">
-            Replay time <span className="ex-num" title={`${Math.round(t)} ns`}>{fmtSec(t, 3)}</span>
+            Now at <span className="ex-num">{fmtSec(t, 3)}</span>
+            <span className="detail-only ex-muted ex-num"> ({Math.round(t)} ns)</span>
           </span>
           {loading ? <Spinner label="Loading the market around this time" /> : null}
         </div>
@@ -145,37 +146,43 @@ export function ReplayPanel({ inst, names, moment, loading, error, onRetry, t, f
         </div>
         <ul className="ex-legend" aria-label="Chart legend">
           <li>
-            <span className="ex-key-line ex-key-bid" aria-hidden="true" /> Best bid <span className="ex-tagsm">synthetic</span>
+            <span className="ex-key-line ex-key-bid" aria-hidden="true" /> Best bid (highest buy price)
           </li>
           <li>
-            <span className="ex-key-line ex-key-ask" aria-hidden="true" /> Best ask <span className="ex-tagsm">synthetic</span>
+            <span className="ex-key-line ex-key-ask" aria-hidden="true" /> Best ask (lowest sell price)
           </li>
           {(['fast', 'slow'] as const)
             .filter((k) => shows(focus, k))
             .map((k) => (
               <li key={k}>
-                <span className={`ex-key-mark ex-key-${k}`} aria-hidden="true" /> {names[k]}: order reaches the exchange ·{' '}
+                <span className={`ex-key-mark ex-key-${k}`} aria-hidden="true" /> {names[k]} order reached the exchange
+              </li>
+            ))}
+          {(['fast', 'slow'] as const)
+            .filter((k) => shows(focus, k))
+            .map((k) => (
+              <li key={`${k}-fill`}>
                 <span className={`ex-${k}-text`} aria-hidden="true">
                   ▲▼
                 </span>{' '}
-                fill <span className="ex-tagsm ex-tagsm-sim">simulated</span>
+                {names[k]} filled (an order traded)
               </li>
             ))}
           <li>
-            <span className="ex-key-line ex-key-cursor" aria-hidden="true" /> replay time
+            <span className="ex-key-line ex-key-cursor" aria-hidden="true" /> Now
           </li>
         </ul>
         <details className="ex-chart-note">
-          <summary>How to read this replay</summary>
+          <summary>How to read this chart</summary>
           <p className="ex-muted">
-            Hover for prices, quantities and times; drag or scroll to zoom; Reset view fits the whole window again. Click a marker to open its order; click anywhere else to move the replay time there. The book and trades are the
-            recorded synthetic market; simulated orders never change it, so it is identical in both scenarios. Chart drawn with{' '}
+            Hover for prices, quantities and times; drag or scroll to zoom; Reset view fits the whole window again. Click a marker to follow its order; click anywhere else to move the replay there. The prices come from
+            synthetic (generated) market data; the simulated orders never change it, so the market is identical in both runs. Chart drawn with{' '}
             <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView Lightweight Charts</a>.
           </p>
         </details>
       </section>
       <section id="ex-pane-book" className="ex-book" aria-labelledby="ex-book-title" role={split ? undefined : 'tabpanel'} hidden={!split && pane !== 'book'}>
-        <h2 id="ex-book-title">Order book at the replay time</h2>
+        <h2 id="ex-book-title">Order book now</h2>
         {moment && current ? (
           <Ladder frame={frame} t={t} inst={inst} resting={resting} focus={focus} names={names} selected={selected} onSelectOrder={onSelectOrder} />
         ) : (
