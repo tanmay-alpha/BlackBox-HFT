@@ -8,6 +8,7 @@ import { describeError, isAbort } from '../api/client';
 import type { Basis, Side } from '../api/types';
 import { DASH, fmtClock, shortHash } from './fmt';
 import { isWakingError, useApiPhase } from '../shell/health';
+import { useDetail } from '../shell/settings';
 import { relParts, type NsDigits, type NsInput } from './ns';
 
 // ----- Panel ------------------------------------------------------------------------------
@@ -62,6 +63,22 @@ export function Panel({ title, actions, children, className, caption, basis, flu
         {children}
       </div>
     </section>
+  );
+}
+
+// ----- MoreInfo ---------------------------------------------------------------------------
+
+/**
+ * Secondary explanation (method, caveat, identifiers) behind a quiet disclosure. Closed in the
+ * simple detail level, open in the detailed one; the reader can toggle it either way.
+ */
+export function MoreInfo({ summary = 'How this works', children, className }: { summary?: ReactNode; children: ReactNode; className?: string }) {
+  const detail = useDetail();
+  return (
+    <details className={['more-info', className ?? ''].filter(Boolean).join(' ')} open={detail === 'detailed' || undefined}>
+      <summary>{summary}</summary>
+      <div className="more-info-body">{children}</div>
+    </details>
   );
 }
 

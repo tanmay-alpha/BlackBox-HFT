@@ -7,6 +7,13 @@ import type { ReactNode } from 'react';
 
 export type Density = 'comfortable' | 'default' | 'compact';
 
+/**
+ * How much of the research apparatus the pages show. `simple` (the default) shows plain-language
+ * answers and hides evidence-basis badges and `.detail-only` content (tokens read `data-detail` on
+ * <html>); `detailed` shows every badge, method note and identifier.
+ */
+export type DetailLevel = 'simple' | 'detailed';
+
 export interface Settings {
   /** Single-character shortcuts (WCAG 2.1.4: can be turned off). */
   singleKeys: boolean;
@@ -14,6 +21,7 @@ export interface Settings {
   sidePalette: 'default' | 'cvd';
   railOpen: boolean;
   inspectorOpen: boolean;
+  detail: DetailLevel;
 }
 
 const SETTINGS_KEY = 'bb.settings.v2';
@@ -26,6 +34,7 @@ const DEFAULTS: Settings = {
   sidePalette: 'default',
   railOpen: window.innerWidth >= 1280,
   inspectorOpen: false,
+  detail: 'simple',
 };
 
 function read<T>(key: string, fallback: T): T {
@@ -58,6 +67,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
     document.documentElement.dataset.sidePalette = settings.sidePalette;
+    document.documentElement.dataset.detail = settings.detail;
   }, [settings]);
 
   useEffect(() => {
@@ -74,4 +84,9 @@ export function useSettings(): SettingsApi {
   const api = useContext(SettingsContext);
   if (!api) throw new Error('useSettings outside SettingsProvider');
   return api;
+}
+
+/** The current detail level; `simple` outside a provider (isolated component tests). */
+export function useDetail(): DetailLevel {
+  return useContext(SettingsContext)?.settings.detail ?? 'simple';
 }
