@@ -25,6 +25,7 @@ import { Toolbar, ToolbarDivider } from '../../components/Toolbar';
 import {
   Badge,
   BasisBadge,
+  MoreInfo,
   ClockText,
   Empty,
   ErrorBox,
@@ -48,7 +49,7 @@ import { BookModeRun } from '../replay/BookMode';
 import { frameIndexAt, seriesIndexAt } from '../replay/heatmap';
 import { parseSeconds, secondsText } from '../replay/seconds';
 import { RunContextLinks } from '../runs/RunContextLinks';
-import { EventLog } from './EventLog';
+import { EventLog, secondsLabel } from './EventLog';
 import { ordersRestingAt } from './overlay';
 import { TerminalHeatmap } from './TerminalHeatmap';
 import { TerminalLadder } from './TerminalLadder';
@@ -161,10 +162,10 @@ function PendingToolbar({ runId, datasetId }: { runId: string; datasetId: string
         </button>
         <button type="button" disabled aria-label="Previous event">
           {'\u2190'}
-          <span className="term-step-label"> Prev</span>
+          <span className="term-step-label"> Back</span>
         </button>
         <button type="button" disabled aria-label="Next event">
-          <span className="term-step-label">Next </span>
+          <span className="term-step-label">Forward </span>
           {'\u2192'}
         </button>
       </div>
@@ -175,7 +176,7 @@ function PendingToolbar({ runId, datasetId }: { runId: string; datasetId: string
         </label>
         <input id="term-scrub" className="book-scrub" type="range" disabled />
         <span className="book-cursor" title="Playback cursor on the exchange clock">
-          <ClockText ns={null} /> <span className="term-clock-tag">exch</span>
+          <span className="term-secs">{'\u2013'}</span>
         </span>
       </div>
       {phone || compact ? (
@@ -772,10 +773,10 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         </button>
         <button type="button" onClick={() => step(-1)} disabled={!loaded} aria-label="Previous event" title={'Previous event (\u2190)'}>
           {'\u2190'}
-          <span className="term-step-label"> Prev</span>
+          <span className="term-step-label"> Back</span>
         </button>
         <button type="button" onClick={() => step(1)} disabled={!loaded} aria-label="Next event" title={'Next event (\u2192)'}>
-          <span className="term-step-label">Next </span>
+          <span className="term-step-label">Forward </span>
           {'\u2192'}
         </button>
       </div>
@@ -800,8 +801,11 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
             setCursor(Number(e.target.value));
           }}
         />
-        <span className="book-cursor" title="Playback cursor on the exchange clock">
-          <ClockText ns={cursor === null ? null : Math.round(cursor)} /> <span className="term-clock-tag">exch</span>
+        <span className="book-cursor" title="Playback position, seconds from the start of the data">
+          <span className="term-secs">{secondsLabel(cur)}</span>
+          <span className="detail-only">
+            <ClockText ns={cursor === null ? null : Math.round(cursor)} /> <span className="term-clock-tag">exch</span>
+          </span>
         </span>
       </div>
       {/* Announced only: a visible spinner here re-wrapped the phone toolbar on every window load
@@ -860,10 +864,20 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   // The run is known before its first window arrives, so the page heading is shown from the start
   // (the loading line sits under it); only the window summary waits for the data.
   const title = (
-    <h1 className="term-title">
-      Order book replay <span className="dim">{'\u00b7'}</span>{' '}
-      {run.label ? <span title={run.label}>{runLabelText(run.label, demoTitles)}</span> : <span className="mono">{runId}</span>}
-    </h1>
+    <div className="term-intro">
+      <h1 className="term-title">
+        Watching the {fmtDuration(run.config.strategy.interval_ns)} strategy trade
+        <span className="term-title-sub">
+          {' \u00b7 '}
+          {run.label ? <span title={run.label}>{runLabelText(run.label, demoTitles)}</span> : <span className="mono">{runId}</span>}
+        </span>
+      </h1>
+      <p className="term-lede">
+        The coloured map is the order book over time; our strategy{'\u2019'}s simulated orders and fills (orders that
+        traded) are drawn on top. Press Play, or click anywhere on the map to jump there.{' '}
+        <span className="note-sim">Simulated results on synthetic market data {'\u2014'} not real trading.</span>
+      </p>
+    </div>
   );
 
   let body: ReactNode;
@@ -884,21 +898,20 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   } else {
     const heatmapPanel = (
       <Panel
-        title="Book heatmap"
+        title="Order book over time"
         basis="observed"
         fill
         flush
         actions={
-          <>
+          <span className="detail-only row">
             {ds.kind === 'synthetic' ? (
               <Badge kind="warn" title="Generated by BlackBox from a seed. This is not market data.">
                 synthetic
               </Badge>
             ) : null}
             <Badge kind="modeled">own orders modeled</Badge>
-          </>
+          </span>
         }
-        caption={rp.bbo_downsampled ? `Best bid/ask lines downsampled 1:${fmtDuration(rp.step_ns)}` : undefined}
       >
         <TerminalHeatmap
           win={rp}
@@ -916,21 +929,23 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
     );
     const ladderPanel = (
       <Panel
-        title="Depth at cursor"
+        title="The book right now"
         basis="observed"
         fill
         className="term-depth"
         actions={
           ds.kind === 'synthetic' ? (
-            <Badge kind="warn" title="Generated by BlackBox from a seed. This is not market data.">
-              synthetic
-            </Badge>
+            <span className="detail-only">
+              <Badge kind="warn" title="Generated by BlackBox from a seed. This is not market data.">
+                synthetic
+              </Badge>
+            </span>
           ) : undefined
         }
       >
         <dl className="term-bbo" aria-label="Best bid and ask at the cursor">
           <div className="term-bbo-side term-bbo-bid">
-            <dt>Best bid</dt>
+            <dt>Best bid (highest buy)</dt>
             <dd>
               <span className="term-bbo-px bid">
                 {bboIdx >= 0 && rp.bbo.bid_tick[bboIdx] !== null ? fmtPrice(rp.bbo.bid_tick[bboIdx], inst) : DASH}
@@ -941,7 +956,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
             </dd>
           </div>
           <div className="term-bbo-side term-bbo-ask">
-            <dt>Best ask</dt>
+            <dt>Best ask (lowest sell)</dt>
             <dd>
               <span className="term-bbo-px ask">
                 {bboIdx >= 0 && rp.bbo.ask_tick[bboIdx] !== null ? fmtPrice(rp.bbo.ask_tick[bboIdx], inst) : DASH}
@@ -965,17 +980,20 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
       </Panel>
     );
     const accountPanel = (
-      <Panel title="Account at cursor" basis="derived" fill>
+      <Panel title="Our account" basis="derived" fill>
         {sample ? (
           <>
             <div className="stats">
+              <Stat label={'Profit and loss (P&L)'} value={fmtMoney(sample.equity, 2)} hint="Net, after fees" />
               <Stat label="Position" value={fmtQty(sample.position, inst)} hint="From simulated fills" />
-              <Stat label="Known to strategy" value={fmtQty(sample.known_position, inst)} />
               <Stat label="Open orders" value={fmtInt(sample.open_orders)} />
+              <Stat label="Fees" value={fmtMoney(sample.fees, 2)} hint="Quote currency; positive is charged, negative is a rebate." />
+            </div>
+            <MoreInfo summary="More account detail">
+            <div className="stats">
+              <Stat label="Known to strategy" value={fmtQty(sample.known_position, inst)} />
               <Stat label="Realized" value={fmtPnl(sample.realized_pnl, 2)} hint="quote, before fees" />
               <Stat label="Unrealized" value={fmtPnl(sample.unrealized_pnl, 2)} hint="quote, before fees" />
-              <Stat label="Fees" value={fmtMoney(sample.fees, 2)} hint="Quote currency; positive is charged, negative is a rebate." />
-              <Stat label={'Net P&L / equity'} value={fmtMoney(sample.equity, 2)} hint="quote" />
             </div>
             <p className="note">
               Exchange-truth fills marked at the local mid; realized + unrealized {'\u2212'} fees. {'\u2018'}Known to
@@ -985,9 +1003,10 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
               Last account sample at or before the cursor: <ClockText ns={sample.ts} /> on the local clock (strategy tick{' '}
               {fmtInt(sample.tick_no)}). Samples are periodic, so changes between samples are not shown here.
             </p>
+            </MoreInfo>
           </>
         ) : (
-          <Empty>No account sample at or before the cursor in this window.</Empty>
+          <Empty>The strategy has not started yet at this point.</Empty>
         )}
       </Panel>
     );
@@ -998,10 +1017,10 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         active={bottomTab}
         onChange={setTab}
         tabs={[
-          { id: 'events', label: 'Event log', count: fmtInt(filtered.length) },
-          { id: 'orders', label: 'Orders alive', count: fmtInt(tl.orders.length) },
+          { id: 'events', label: 'What happened', count: fmtInt(filtered.length) },
+          { id: 'orders', label: 'Our orders', count: fmtInt(tl.orders.length) },
           ...(shortDock ? [{ id: 'account' as const, label: 'Account' }] : []),
-          { id: 'provenance', label: 'Run and dataset' },
+          { id: 'provenance', label: 'About this run' },
         ]}
       >
         {bottomTab === 'events' ? (
@@ -1021,7 +1040,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
                   Event type
                 </label>
                 <select id="term-ev-type" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-                  <option value="">All types</option>
+                  <option value="">All events</option>
                   {eventTypes.map((t) => (
                     <option key={t} value={t}>
                       {words(t)}
@@ -1046,7 +1065,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
                 <input
                   id="term-ev-search"
                   type="search"
-                  placeholder="search"
+                  placeholder="Search events"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   size={12}
@@ -1105,12 +1124,12 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         <div className="term-head">
           {title}
           {tucked ? (
-            <details className="book-window">
+            <details className="book-window detail-only">
               <summary>{windowSpan}</summary>
               {windowRest}
             </details>
           ) : (
-            <p className="book-window">
+            <p className="book-window detail-only">
               {windowSpan} · {windowRest}
             </p>
           )}
@@ -1123,13 +1142,13 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         {loadError ? <ErrorBox error={loadError} onRetry={() => setReloadNonce((n) => n + 1)} /> : null}
         {jumpError ? <ErrorBox error={jumpError} /> : null}
         {rp.trades_truncated ? (
-          <Notice tag="TRUNCATED">
+          <div className="detail-only"><Notice tag="TRUNCATED">
             More than {fmtInt(MAX_TRADES)} market trades in this window; only the {fmtInt(rp.trades.ts.length)} largest are
             drawn.
-          </Notice>
+          </Notice></div>
         ) : null}
         {rp.bbo_downsampled ? (
-          <Notice tag="DOWNSAMPLED">Best bid/ask lines are downsampled to one entry per {fmtDuration(rp.step_ns)}.</Notice>
+          <div className="detail-only"><Notice tag="DOWNSAMPLED">Best bid/ask lines are downsampled to one entry per {fmtDuration(rp.step_ns)}.</Notice></div>
         ) : null}
         <div className="book-panes">
           {phone ? (
@@ -1323,18 +1342,26 @@ function SelectedOrder({
   const d = detail.data;
   return (
     <Panel
-      title={orderId === null ? 'Selected order' : `Selected order #${orderId}`}
+      title={orderId === null ? 'Order story' : `Order ${orderId}`}
       basis="modeled"
       fill
       actions={
         orderId === null ? null : (
           <Link className="btn" to={paths.order(runId, orderId)}>
-            Full forensics
+            Full details
           </Link>
         )
       }
     >
-      {orderId === null ? <Empty>Select an order in the ladder, the event log or the order list, or jump to one by id.</Empty> : null}
+      {orderId === null ? (
+        <div className="term-order-empty">
+          <p className="term-order-empty-title">No order selected yet</p>
+          <p className="muted">
+            Click one of our orders in the book, in {'\u201c'}What happened{'\u201d'} or in {'\u201c'}Our orders{'\u201d'} to see
+            its story: when the strategy decided, when it reached the exchange, and whether it traded.
+          </p>
+        </div>
+      ) : null}
       {detail.loading && orderId !== null ? <Spinner label="Loading order lifecycle" /> : null}
       {detail.error ? <ErrorBox error={detail.error} onRetry={detail.reload} /> : null}
       {d ? (

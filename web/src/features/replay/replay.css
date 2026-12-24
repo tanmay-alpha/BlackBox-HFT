@@ -329,3 +329,50 @@
 .ladder-bbo {
   flex: none;
 }
+
+/* ----- approachable layer (simple mode) ---------------------------------------------------- */
+.replay-lede {
+  margin: 0;
+  max-width: 96ch;
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+  line-height: var(--lh-sm);
+}
+
+.replay-lede .note-sim {
+  color: var(--fg-2);
+}
+
+.replay-secs {
+  display: inline-block;
+  min-width: 8ch;
+  font-family: var(--font-sans);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-legend {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-2);
+  color: var(--fg-1);
+}
+
+.replay-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: var(--sp-1);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.replay-swatch-bid {
+  background: var(--bid-bar);
+}
+
+.replay-swatch-ask {
+  background: var(--ask-bar);
+}
