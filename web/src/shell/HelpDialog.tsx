@@ -13,8 +13,8 @@ const GLOBAL_KEYS: [string, string][] = [
   ['Ctrl+K', 'Command palette'],
   ['?', 'This help (single key)'],
   ['g then a letter', 'Go to a workspace (single keys; letters below)'],
-  ['F6 / Shift+F6', 'Next / previous region: top bar, rail, toolbar, workspace, inspector, status bar'],
-  ['\\', 'Expand or collapse the rail (single key)'],
+  ['F6 / Shift+F6', 'Next / previous region: top bar, navigation, toolbar, page, inspector, status bar'],
+  ['\\', 'Expand or collapse the navigation (single key)'],
   ['i', 'Show or hide the inspector (single key)'],
   ['y', 'Copy a link to the current view (single key)'],
   ['Esc', 'Close the open dialog, menu or tooltip'],
@@ -67,6 +67,17 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
     <Dialog open={open} onClose={onClose} title="Help, shortcuts and settings" className="help">
       <section aria-labelledby="help-settings" className="help-section">
         <h3 id="help-settings">Settings</h3>
+        <fieldset className="help-detail">
+          <legend>How much detail to show</legend>
+          <label className="row">
+            <input type="radio" name="help-detail" checked={settings.detail === 'simple'} onChange={() => update({ detail: 'simple' })} />
+            Simple: plain-language answers; method notes, identifiers and evidence labels tucked away.
+          </label>
+          <label className="row">
+            <input type="radio" name="help-detail" checked={settings.detail === 'detailed'} onChange={() => update({ detail: 'detailed' })} />
+            Detailed: every evidence label, method note, hash and nanosecond timestamp.
+          </label>
+        </fieldset>
         <label className="row">
           <input type="checkbox" checked={settings.singleKeys} onChange={(e) => update({ singleKeys: e.target.checked })} />
           Single-key shortcuts (?, g-chords, \, i, y). Never active while typing in a field.
@@ -83,7 +94,7 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
       <section aria-labelledby="help-keys" className="help-section">
         <h3 id="help-keys">Keyboard</h3>
         <KeyTable caption="Global" rows={GLOBAL_KEYS} />
-        <KeyTable caption="Workspace chords (g then)" rows={WORKSPACES.map((w) => [`g ${w.chord}`, `${w.name} (${w.mnemonic})`])} />
+        <KeyTable caption="Go to a page (g then a letter)" rows={WORKSPACES.map((w) => [`g ${w.chord}`, w.name])} />
         <KeyTable caption="Tables" rows={TABLE_KEYS} />
         <KeyTable caption="Time-axis views, while the chart has focus" rows={CHART_KEYS} />
       </section>
@@ -104,14 +115,17 @@ export function HelpDialog({ open, onClose }: { open: boolean; onClose: () => vo
       </section>
       <section aria-labelledby="help-about" className="help-section">
         <h3 id="help-about">About</h3>
-        <p className="prose">BlackBox HFT {'\u2014'} Market Microstructure &amp; Execution Research Laboratory.</p>
+        <p className="prose">
+          BlackBox HFT replays real-format order-book market data and simulates how a trading strategy would have fared under
+          different delays, queue positions and fees. Results are simulated {'\u2014'} not real trading.
+        </p>
         {status ? (
           <>
-            <p className="mono">
+            <p className="mono small">
               blackbox {status.blackbox_version} ({status.git_sha?.slice(0, 12) ?? 'commit not reported'}) {'\u00b7'} API {status.api_version} {'\u00b7'} contract v
               {status.contract_version} {'\u00b7'} {status.engine.name} {status.engine.version}
             </p>
-            <p className="mono">
+            <p className="mono small">
               limits ({status.limits.profile}): {fmtInt(status.limits.max_ticks)} ticks {'\u00b7'} {fmtInt(status.limits.max_tape_events)} tape events{' '}
               {'\u00b7'} {fmtInt(status.limits.max_sweep_cells)} sweep cells {'\u00b7'} {fmtInt(status.limits.deadline_ms)} ms deadline {'\u00b7'}{' '}
               {fmtBytes(status.limits.max_output_bytes)} output
