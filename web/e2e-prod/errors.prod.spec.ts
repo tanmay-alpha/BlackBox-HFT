@@ -2,7 +2,7 @@
 // anonymous, read-only, three page loads. The failures are an unknown run id (a real 404), and,
 // faked in this browser only by route interception, a study artefact with a newer contract
 // version and an unreachable API. Each must show a visible, specific error; the API one offers
-// Retry, and Retry recovers once the API is reachable again.
+// a retry, and it recovers once the API is reachable again.
 
 import { createHash } from 'node:crypto';
 
@@ -50,18 +50,20 @@ test('a study artefact with a newer contract version is refused visibly', async 
 test.describe('unreachable API', () => {
   test.use({ allowFailed: true });
 
-  test('the workbench shows the network error with Retry, and Retry recovers', async ({ page, request }) => {
+  test('the workbench shows the network error with a retry, and the retry recovers', async ({ page, request }) => {
     const summary = await api<{ events: number }>(request, '/market/datasets/l3-demo');
     const dataset = '**/api/v1/market/datasets/l3-demo';
     await page.route(dataset, (route) => route.abort());
     await load(page, '/market/l3-demo');
-    const error = page.locator('.error-box');
-    await expect(error).toContainText('Could not reach the BlackBox API');
-    await expect(error.getByRole('button', { name: 'Retry' })).toBeVisible();
+    // Cross-origin, an unanswered request looks like the free host asleep (`isWakingError`): the
+    // workbench explains it and offers "Try again". Same-origin, it is the plain error card.
+    const error = page.getByRole('alert').filter({ hasText: /The demo server is waking up|Can\u2019t reach the server/ });
+    const retry = error.getByRole('button', { name: /^(Try again|Retry)$/ });
+    await expect(retry).toBeVisible();
 
     await page.unroute(dataset);
-    await error.getByRole('button', { name: 'Retry' }).click();
+    await retry.click();
     await expect(page.locator('.mk-meta')).toContainText(`${summary.events.toLocaleString('en-US')} events`);
-    await expect(page.locator('.error-box')).toHaveCount(0);
+    await expect(error).toHaveCount(0);
   });
 });
