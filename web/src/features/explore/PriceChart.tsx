@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ColorType, CrosshairMode, LineSeries, LineType, createChart, createSeriesMarkers } from 'lightweight-charts';
 import type {
   IChartApi,
+  IPriceLine,
   ISeriesApi,
   ISeriesMarkersPluginApi,
   LineData,
@@ -149,7 +150,15 @@ export function PriceChart({ moment, focus, inst, selected, names, t, onSelectOr
   const cursorRef = useRef<HTMLDivElement | null>(null);
   const cursorLabelRef = useRef<HTMLSpanElement | null>(null);
   const tipRef = useRef<HTMLDivElement | null>(null);
-  const chartRef = useRef<{ chart: IChartApi; bid: ISeriesApi<'Line'>; ask: ISeriesApi<'Line'>; markers: ISeriesMarkersPluginApi<Time> } | null>(null);
+  const chartRef = useRef<{
+    chart: IChartApi;
+    bid: ISeriesApi<'Line'>;
+    ask: ISeriesApi<'Line'>;
+    markers: ISeriesMarkersPluginApi<Time>;
+    /** Right-edge tags: the best bid/ask at the replay time (not at the window end). */
+    bidNow: IPriceLine;
+    askNow: IPriceLine;
+  } | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
   const [colors, setColors] = useState<Record<ScenarioKey, string> | null>(null);
   const handlers = useRef({ onSelectOrder, onPick, names });
@@ -210,10 +219,18 @@ export function PriceChart({ moment, focus, inst, selected, names, t, onSelectOr
         },
       });
       const priceFormat = { type: 'price' as const, precision: decimals, minMove: inst.tick_size };
-      const line = (color: string, title: string) =>
-        chart.addSeries(LineSeries, { color, lineWidth: 2, lineType: LineType.WithSteps, title, priceLineVisible: false, priceFormat });
-      const bid = line(token(host, '--bid'), 'Best bid');
-      const ask = line(token(host, '--ask'), 'Best ask');
+      // The series' own last-value tags would show the window's last price; the tags are price
+      // lines placed at the replay time's values instead (see the effect on `t`).
+      const line = (color: string) =>
+        chart.addSeries(LineSeries, { color, lineWidth: 2, lineType: LineType.WithSteps, priceLineVisible: false, lastValueVisible: false, priceFormat });
+      const bidColor = token(host, '--bid');
+      const askColor = token(host, '--ask');
+      const bid = line(bidColor);
+      const ask = line(askColor);
+      const nowLine = (s: ISeriesApi<'Line'>, color: string, title: string) =>
+        s.createPriceLine({ price: 0, color, lineVisible: false, axisLabelVisible: false, title });
+      const bidNow = nowLine(bid, bidColor, 'Best bid now');
+      const askNow = nowLine(ask, askColor, 'Best ask now');
       const markers = createSeriesMarkers(bid, [], { autoScale: true });
       // Markers are small: the nearest one within HIT_PX of the pointer is the one meant.
       const nearest = (point: { x: number; y: number }): string | null => {
@@ -262,7 +279,7 @@ export function PriceChart({ moment, focus, inst, selected, names, t, onSelectOr
       const moved = () => placeCursor.current();
       chart.timeScale().subscribeSizeChange(refit);
       chart.timeScale().subscribeVisibleLogicalRangeChange(moved);
-      chartRef.current = { chart, bid, ask, markers };
+      chartRef.current = { chart, bid, ask, markers, bidNow, askNow };
       setColors({ fast: token(host, '--ex-fast'), slow: token(host, '--ex-slow') });
       setFailure(null);
       return () => {
@@ -299,13 +316,32 @@ export function PriceChart({ moment, focus, inst, selected, names, t, onSelectOr
 
   useEffect(() => placeCursor.current(), [t]);
 
+  // The right-edge tags follow the replay time, so they agree with "Order book now".
+  useEffect(() => {
+    const c = chartRef.current;
+    if (!c || !built) return;
+    const at = (data: Built['bid']) => {
+      let v: number | null = null;
+      for (const d of data) {
+        if ((d.time as number) * UNIT_NS > t) break;
+        if ('value' in d) v = d.value;
+      }
+      return v;
+    };
+    for (const [line, data, title] of [
+      [c.bidNow, built.bid, 'Best bid now'],
+      [c.askNow, built.ask, 'Best ask now'],
+    ] as const) {
+      const v = at(data);
+      line.applyOptions(v === null ? { axisLabelVisible: false, title: '' } : { price: v, axisLabelVisible: true, title: phone ? '' : title });
+    }
+  }, [built, t, phone]);
+
   // Below 600 px the series titles covered a third of the plot and the 13 px axis labels left
   // room for one or two time ticks; the legend under the chart names both lines.
   useEffect(() => {
     const c = chartRef.current;
     if (!c) return;
-    c.bid.applyOptions({ title: phone ? '' : 'Best bid' });
-    c.ask.applyOptions({ title: phone ? '' : 'Best ask' });
     c.chart.applyOptions({ layout: { fontSize: phone ? 11 : 13 } });
   }, [phone, colors]);
 

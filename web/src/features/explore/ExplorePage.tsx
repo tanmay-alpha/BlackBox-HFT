@@ -321,13 +321,16 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
     if (restored.current || !contentReady) return;
     restored.current = true;
     const s = scroller.current;
+    let saved: { search: string; top: number } | null = null;
     try {
-      const saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? 'null') as { search: string; top: number } | null;
-      if (s && saved && saved.search === location.search && saved.top > 0) s.scrollTo({ top: saved.top });
+      saved = JSON.parse(sessionStorage.getItem(SCROLL_KEY) ?? 'null') as { search: string; top: number } | null;
     } catch {
       // A malformed saved position is ignored.
     }
-  }, [contentReady, location.search, scroller]);
+    if (s && saved && saved.search === location.search && saved.top > 0) s.scrollTo({ top: saved.top });
+    // A shared link naming an order opens on that order's lifecycle, not the top of the page.
+    else if (view.order !== null) setRevealReq((n) => n + 1);
+  }, [contentReady, location.search, scroller, view.order]);
 
   const runs = [story.fast.runId, story.slow.runId];
   const end = exp.dataset.end;
