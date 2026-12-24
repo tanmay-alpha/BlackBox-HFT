@@ -72,9 +72,11 @@ export interface TimeSeriesChartProps {
   formatValue: (v: number) => string;
   /** Text alternative describing what the chart shows. */
   ariaLabel: string;
+  /** Fraction of the plot height kept free above the highest value (default 0.12). */
+  topMargin?: number;
 }
 
-export function TimeSeriesChart({ series, formatValue, ariaLabel }: TimeSeriesChartProps) {
+export function TimeSeriesChart({ series, formatValue, ariaLabel, topMargin = 0.12 }: TimeSeriesChartProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [failure, setFailure] = useState<Error | null>(null);
   const formatRef = useRef(formatValue);
@@ -102,7 +104,7 @@ export function TimeSeriesChart({ series, formatValue, ariaLabel }: TimeSeriesCh
           horzLines: { color: border },
         },
         // Room above the highest and below the lowest value, so the edge price labels are not cut.
-        rightPriceScale: { borderColor: border, scaleMargins: { top: 0.12, bottom: 0.12 } },
+        rightPriceScale: { borderColor: border, scaleMargins: { top: topMargin, bottom: 0.12 } },
         timeScale: {
           borderColor: border,
           timeVisible: true,
@@ -136,7 +138,7 @@ export function TimeSeriesChart({ series, formatValue, ariaLabel }: TimeSeriesCh
       setFailure(e instanceof Error ? e : new Error(String(e)));
       return undefined;
     }
-  }, [series, phone]);
+  }, [series, phone, topMargin]);
 
   return (
     <div className="col">

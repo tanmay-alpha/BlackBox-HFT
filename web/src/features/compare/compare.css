@@ -378,15 +378,32 @@
   gap: 6px;
 }
 
+/* One scenario palette with the experiment page: A (baseline, 1 ms) is the accent ●, B (50 ms) grey ■. */
 .cmp-line {
   display: inline-block;
   width: 18px;
   height: 0;
-  border-top: 2px solid var(--fg-0);
+  border-top: 2px solid var(--accent);
 }
 
 .cmp-line-b {
-  border-top-color: var(--accent);
+  border-top: 2px dashed var(--fg-1);
+}
+
+.cmp-mark-a,
+.cmp-mark-b {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+}
+
+.cmp-mark-a {
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.cmp-mark-b {
+  background: var(--fg-1);
 }
 
 .cmp-line-div {
@@ -448,11 +465,12 @@
 }
 
 .cmp-trace-a {
-  stroke: var(--fg-0);
+  stroke: var(--accent);
 }
 
 .cmp-trace-b {
-  stroke: var(--accent);
+  stroke: var(--fg-1);
+  stroke-dasharray: 5 3;
 }
 
 .cmp-div {
@@ -624,3 +642,10 @@
 }
 .cmp-kpis .kpi-label { color: var(--fg-1); font-size: var(--text-sm); }
 .cmp-kpis .kpi-sub { color: var(--fg-2); font-size: var(--text-sm); }
+
+/* Wide tables scroll inside their card; the page keeps its gutter. */
+.cmp-page .panel,
+.cmp-page .panel-body,
+.cmp-scenario { min-width: 0; }
+.cmp-page .panel-body { overflow-x: auto; }
+.cmp-scenario dd { overflow-wrap: anywhere; }

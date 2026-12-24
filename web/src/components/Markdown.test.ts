@@ -19,6 +19,13 @@ describe('Markdown', () => {
     expect(blocks.map((b) => b.type)).toEqual(['heading', 'paragraph', 'heading', 'table', 'code', 'list']);
   });
 
+  it('keeps underscores inside words literal, as CommonMark does', () => {
+    expect(html('# Report: cost_of_latency')).toContain('cost_of_latency');
+    expect(html('run snake_case_id here')).not.toContain('<em>');
+    expect(html('a __b__ and _c_ here')).toContain('<strong>b</strong>');
+    expect(html('a __b__ and _c_ here')).toContain('<em>c</em>');
+  });
+
   it('never interprets raw HTML', () => {
     const out = html('Hello <script>alert(1)</script> <img src=x onerror=alert(1)>');
     expect(out).not.toContain('<script');
