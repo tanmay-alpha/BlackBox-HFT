@@ -10,19 +10,25 @@ import { fmtDurationExact } from "../../components/fmt";
 import { Term } from "../../components/Tooltip";
 import { BasisBadge, HashText } from "../../components/ui";
 import { paths } from "../../shell/paths";
+import { useDetail } from "../../shell/settings";
 import { AXIS_PARAMS, QUEUE_VARIANTS, axisInfo, isPowerVariant } from "./gridModel";
 import type { AxisDraft, AxisParam, ParsedAxis } from "./gridModel";
 
 export function BaseSummary({ run }: { run: RunDetail }) {
   const { config } = run;
   const latency = config.execution.order_latency;
+  const detailed = useDetail() === "detailed";
   return (
     <dl className="kv">
-      <dt>Run</dt>
+      <dt>Simulation</dt>
       <dd>
-        <Link to={paths.run(run.run_id)}>
-          <HashText hash={run.run_id} />
-        </Link>
+        <Link to={paths.run(run.run_id)}>{run.label ? run.label : "Open it"}</Link>
+        {detailed ? (
+          <>
+            {" "}
+            <HashText hash={run.run_id} />
+          </>
+        ) : null}
       </dd>
       <dt>Strategy</dt>
       <dd>
@@ -30,7 +36,8 @@ export function BaseSummary({ run }: { run: RunDetail }) {
       </dd>
       <dt>Dataset</dt>
       <dd>
-        {run.dataset.id} v{run.dataset.version}
+        {run.dataset.id}
+        {detailed ? ` v${run.dataset.version}` : ""}
       </dd>
       <dt>Exchange model</dt>
       <dd>{exchangeModelLabel(config.execution.exchange_model)}</dd>
@@ -44,8 +51,12 @@ export function BaseSummary({ run }: { run: RunDetail }) {
             }`
           : `${latency.type}: ${latencyLabel(latency)}`}
       </dd>
-      <dt>Seed</dt>
-      <dd>{config.seed}</dd>
+      {detailed ? (
+        <>
+          <dt>Seed</dt>
+          <dd className="mono">{config.seed}</dd>
+        </>
+      ) : null}
     </dl>
   );
 }
@@ -86,13 +97,14 @@ export function AxisEditor({
 }) {
   const info = axisInfo(draft.param);
   const id = `grd-${name.toLowerCase()}`;
+  const detailed = useDetail() === "detailed";
   return (
     <fieldset className="grd-fieldset">
       <legend>
-        {name} axis ({name === "X" ? "columns" : "rows"})
+        {name === "X" ? "First setting to vary (columns)" : "Second setting to vary (rows)"}
       </legend>
       <label className="field" htmlFor={`${id}-param`}>
-        <span className="field-label">Parameter</span>
+        <span className="field-label">Setting</span>
         <span className="field-control">
           <select
             id={`${id}-param`}
@@ -177,6 +189,7 @@ export function AxisEditor({
         </label>
       )}
 
+      {detailed ? (
       <div className="grd-converted">
         <span className="dim">
           {info.input === "ms"
@@ -197,6 +210,7 @@ export function AxisEditor({
           </ul>
         )}
       </div>
+      ) : null}
     </fieldset>
   );
 }

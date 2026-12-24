@@ -8,7 +8,7 @@ import type { Sweep, SweepState } from "../../api/model";
 import { DataTable, type Column } from "../../components/DataTable";
 import { fmtInt } from "../../components/fmt";
 import { fmtNsUtc } from "../../components/ns";
-import { ErrorBox, Notice, Panel, Pill, Spinner, useAsync } from "../../components/ui";
+import { ErrorBox, Panel, Pill, Spinner, useAsync } from "../../components/ui";
 import { paths } from "../../shell/paths";
 import { AXIS_PARAMS } from "./gridModel";
 
@@ -21,6 +21,15 @@ export const SWEEP_TONE: Record<SweepState, "ok" | "warn" | "error" | "neutral" 
   completed: "ok",
   partial: "warn",
   cancelled: "neutral",
+};
+
+/** A sweep state as a friendly chip word. */
+export const SWEEP_LABEL: Record<SweepState, string> = {
+  queued: "Waiting",
+  running: "Running",
+  completed: "Done",
+  partial: "Partly done",
+  cancelled: "Cancelled",
 };
 
 /** States in which a sweep's cells can still change. */
@@ -72,20 +81,24 @@ export function RecentSweeps({ fill = false }: { fill?: boolean }) {
       id: "label",
       header: "Sweep",
       rowHeader: true,
-      cell: (s) => <Link to={paths.sweep(s.id)}>{s.label === "" ? `sweep ${s.id.slice(0, 12)}` : s.label}</Link>,
+      cell: (s) => <Link to={paths.sweep(s.id)}>{s.label === "" ? "Untitled sweep" : s.label}</Link>,
       raw: (s) => s.label,
       sortValue: (s) => s.label,
     },
     {
       id: "design",
-      header: "Design",
+      header: "What it varies",
       cell: (s) => <span>{designText(s)}</span>,
       raw: (s) => designText(s),
     },
     {
       id: "state",
-      header: "State",
-      cell: (s) => <Pill tone={SWEEP_TONE[s.state]}>{s.state}</Pill>,
+      header: "Status",
+      cell: (s) => (
+        <Pill tone={SWEEP_TONE[s.state]} title={s.state}>
+          {SWEEP_LABEL[s.state]}
+        </Pill>
+      ),
       raw: (s) => s.state,
       sortValue: (s) => s.state,
     },
@@ -94,14 +107,14 @@ export function RecentSweeps({ fill = false }: { fill?: boolean }) {
       id: "created",
       header: "Created",
       unit: "UTC",
-      cell: (s) => <span className="mono">{fmtNsUtc(s.created_at_ns, 0)}</span>,
+      cell: (s) => <span className="num">{fmtNsUtc(s.created_at_ns, 0)}</span>,
       sortValue: (s) => s.created_at_ns.padStart(20, "0"),
     },
   ];
   return (
     <Panel
-      title="Recent sweeps"
-      caption="Sweeps of this workspace, newest first. Open one to read its result matrix; a live sweep keeps updating there."
+      title="Your sweeps"
+      caption="Newest first. Open one to see its results; a running sweep keeps updating there."
       actions={
         <button type="button" className="btn" onClick={page.reload}>
           Refresh
@@ -113,7 +126,7 @@ export function RecentSweeps({ fill = false }: { fill?: boolean }) {
       {page.error ? <ErrorBox error={page.error} onRetry={page.reload} /> : null}
       {page.loading && !page.data ? <Spinner label="Loading sweeps" /> : null}
       {page.data?.next_cursor != null ? (
-        <Notice tag="List incomplete">First {fmtInt(page.data.items.length)} sweeps shown; older sweeps are not listed here.</Notice>
+        <p className="grd-help">The newest {fmtInt(page.data.items.length)} sweeps are shown.</p>
       ) : null}
       {page.data ? (
         <DataTable
@@ -121,7 +134,7 @@ export function RecentSweeps({ fill = false }: { fill?: boolean }) {
           rows={page.data.items}
           rowKey={(s) => s.id}
           columns={columns}
-          empty="No sweep has been submitted in this workspace yet."
+          empty="No sweeps yet. Start one above to compare many settings at once."
           fill={fill}
           maxHeight={fill ? undefined : 360}
         />

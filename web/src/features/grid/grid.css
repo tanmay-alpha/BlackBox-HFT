@@ -2,19 +2,6 @@
    encoding defined in gridModel.ts; it encodes sign or magnitude only, is deliberately not the
    side colours and does not mean good or bad. Every cell also prints its value. */
 
-.grd-toolbar-field {
-  flex-wrap: nowrap;
-  gap: var(--sp-2);
-  min-width: 0;
-}
-
-.grd-toolbar-field > select {
-  width: 360px;
-  min-width: 0;
-  max-width: 40vw;
-  font-family: var(--font-mono);
-}
-
 /* ---- Definition ---- */
 
 .grd-form {
@@ -26,10 +13,6 @@
   flex-direction: column;
   gap: var(--sp-2);
   min-width: 0;
-}
-
-.grd-fieldset select {
-  font-family: var(--font-mono);
 }
 
 .grd-subhead {
@@ -75,10 +58,13 @@
   display: inline-flex;
   align-items: center;
   gap: var(--sp-2);
+  min-width: 0;
 }
 
 .grd-exponent input {
   width: 128px;
+  min-width: 0;
+  flex: 0 1 128px;
 }
 
 .grd-converted {
@@ -319,4 +305,203 @@ a.grd-cell-value:hover {
 .grd-report-table tr.is-selected {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
+}
+
+/* ---- Page frame (sweep form, sweep list, sweep result) ---- */
+
+.grd-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-6);
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--sp-8) var(--sp-6) 64px;
+}
+
+.ws:has(.grd-page) .ws-density {
+  display: none;
+}
+
+.grd-hero {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  max-width: 780px;
+}
+
+.grd-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.grd-title {
+  margin: 0;
+  color: var(--fg-0);
+  font-size: 30px;
+  font-weight: 650;
+  line-height: 38px;
+  letter-spacing: -0.01em;
+}
+
+.grd-hero-lede {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-lg);
+  line-height: var(--lh-lg);
+}
+
+.grd-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--fg-0);
+}
+
+.grd-note-sim {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+
+.grd-flash {
+  margin: 0;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.grd-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.grd-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 var(--sp-5);
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.grd-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+}
+
+.grd-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+  padding: var(--sp-5) var(--sp-6);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+.grd-card .grd-fieldset {
+  margin: 0;
+  padding: var(--sp-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--bg-0);
+}
+
+.grd-card .grd-fieldset > legend {
+  padding: 0 var(--sp-1);
+  color: var(--fg-0);
+  font-weight: 600;
+}
+
+.grd-card-title {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin: 0;
+  color: var(--fg-0);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+
+.grd-step-num {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.grd-lede {
+  margin: 0;
+  color: var(--fg-1);
+  font-size: var(--text-sm);
+}
+
+.grd-label-field {
+  max-width: 420px;
+}
+
+.grd-submit-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3) var(--sp-4);
+}
+
+.grd-page > .panel {
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+@media (max-width: 599px) {
+  .grd-page {
+    padding: var(--sp-5) var(--sp-4) var(--sp-8);
+  }
+
+  .grd-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .grd-card {
+    padding: var(--sp-4);
+  }
+
+  .grd-card .grd-fieldset {
+    padding: var(--sp-3);
+  }
+
+  .grd-cta {
+    flex: 1 1 100%;
+  }
+
+  .grd-queue-row {
+    grid-template-columns: 120px minmax(0, 1fr);
+  }
+
+  .grd-page select,
+  .grd-page button,
+  .grd-page input[type='text'] {
+    min-height: var(--h-touch);
+  }
 }

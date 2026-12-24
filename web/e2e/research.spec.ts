@@ -32,7 +32,7 @@ async function submitWithSeed(page: Page, seed: number): Promise<string> {
 /** Waits for the job on screen to complete and returns its run id. */
 async function completedRun(page: Page): Promise<string> {
   await expect(page.getByTestId('job-detail')).toHaveAttribute('data-job-state', 'completed', { timeout: 150_000 });
-  const runId = (await page.getByTestId('job-detail').locator('.job-run-links a').first().textContent())?.trim() ?? '';
+  const runId = (await page.getByTestId('job-detail').locator('.job-run-links').first().getAttribute('data-run-id')) ?? '';
   expect(runId).toMatch(/^[0-9a-f]{16}$/);
   return runId;
 }
@@ -120,7 +120,7 @@ test.describe('keyed research journey', () => {
     await shot(page, '11-workbench-job-completed');
 
     // The run, then one order's forensics.
-    await page.getByTestId('job-detail').locator('.job-run-links a').first().click();
+    await page.getByTestId('job-open-run').first().click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}`));
     await expect(page.getByRole("heading", { name: "Every order" })).toBeVisible();
     await page.locator(`a[href^="/forensics/${runId}/orders/"]`).first().click();

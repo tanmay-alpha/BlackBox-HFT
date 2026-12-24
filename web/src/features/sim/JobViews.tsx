@@ -54,6 +54,7 @@ export function agoText(ns: string | null, nowMs: number): string {
 
 /** What a job is, in words. */
 export function jobWhat(job: Job): string {
+  if (job.kind === 'run') return 'Simulation';
   const k = valueLabel(job.kind);
   return k.charAt(0).toUpperCase() + k.slice(1);
 }

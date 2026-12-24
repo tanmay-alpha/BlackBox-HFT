@@ -3,7 +3,6 @@
 
 import { Link } from "react-router-dom";
 
-import { ToolbarDivider } from "../../components/Toolbar";
 import { paths } from "../../shell/paths";
 import { Workspace } from "../../shell/Workspace";
 import { CompareTabs } from "../experiments/CompareTabs";
@@ -12,17 +11,20 @@ import "./grid.css";
 
 export default function SweepsPage() {
   return (
-    <Workspace
-      toolbar={
-        <>
-          <CompareTabs />
-          <ToolbarDivider />
-          <Link to={paths.sweepForm()}>New sweep</Link>
-        </>
-      }
-      scroll
-    >
-      <div className="pad-3">
+    <Workspace toolbar={<CompareTabs />} scroll ownHeading>
+      <div className="grd-page">
+        <header className="grd-hero">
+          <p className="grd-eyebrow">Compare runs</p>
+          <h1 className="grd-title">Sweeps</h1>
+          <p className="grd-hero-lede">
+            A sweep re-runs one simulation many times with different settings. Open one to see which settings changed the result.
+          </p>
+          <div className="grd-actions">
+            <Link to={paths.sweepForm()} className="btn btn-primary grd-cta">
+              Start a sweep
+            </Link>
+          </div>
+        </header>
         <RecentSweeps />
       </div>
     </Workspace>
