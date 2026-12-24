@@ -42,10 +42,10 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
   await expect(page.getByTestId('access-badge')).toContainText('Demo mode');
   await expect(page.getByRole('button', { name: 'Sign in with API key' })).toBeVisible();
   // Simple status bar: plain words, the full details behind "Status details".
-  await expect(page.locator('.sb-api')).toContainText('Live demo');
+  await expect(page.locator('.sb-api')).toContainText('Demo server online');
   await expect(page.getByRole('contentinfo', { name: 'Status' })).toContainText('Simulated results \u2014 not real trading');
   await page.getByRole('button', { name: 'Status details' }).click();
-  await expect(page.getByTestId('sb-mode')).toContainText('DEMO read-only');
+  await expect(page.getByTestId('sb-mode')).toContainText('Demo mode (read-only)');
   await expect(page.getByTestId('sb-worker')).toContainText('Worker');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('sb-worker')).toBeHidden();
@@ -71,7 +71,7 @@ test('anonymous read-only story: overview, forensics, risk, compare, report, sys
   await shot(page, '02-strategy-lab-demo');
   // aria-disabled (not `disabled`) keeps it focusable; Playwright treats it as disabled, so force.
   await submit.click({ force: true });
-  await expect(page.getByRole('dialog', { name: 'Research access' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Sign in with API key' })).toBeVisible();
   await page.keyboard.press('Escape');
 
   // Execution Forensics of a demo run.

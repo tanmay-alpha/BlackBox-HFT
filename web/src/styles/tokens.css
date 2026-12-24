@@ -93,6 +93,8 @@
   --sp-10: 40px;
   --sp-12: 48px;
   --sp-16: 64px;
+  /* The one page gutter: left and right padding of every page and the workspace toolbar. */
+  --gutter: 32px;
 
   --h-topbar: 56px;
   --h-statusbar: 32px;
@@ -169,5 +171,12 @@
 @media (prefers-reduced-motion: reduce) {
   :root {
     --dur-fast: 0ms;
+  }
+}
+
+/* Phones: a 16 px page gutter. */
+@media (max-width: 599px) {
+  :root {
+    --gutter: 16px;
   }
 }
