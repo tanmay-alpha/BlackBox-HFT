@@ -9,12 +9,11 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { isAbort } from '../../api/client';
-import { DataTable, type Column } from '../../components/DataTable';
 import { fmtInt } from '../../components/fmt';
 import { usePhone } from '../../components/PaneTabs';
 import { Tabs } from '../../components/Tabs';
 import { ToolbarDivider } from '../../components/Toolbar';
-import { BasisLegend, Empty, ErrorBox, HashText, Notice, Spinner, useAsync } from '../../components/ui';
+import { BasisLegend, Empty, HashText, MoreInfo, Notice, Spinner, useAsync } from '../../components/ui';
 import { useInspector } from '../../shell/inspector';
 import { paths } from '../../shell/paths';
 import { Workspace } from '../../shell/Workspace';
@@ -22,7 +21,7 @@ import { marketApi, type MarketEvent, type MarketSummary } from './api';
 import { DatasetTab } from './DatasetTab';
 import { EventCompare } from './EventCompare';
 import { EventFacts } from './EventFacts';
-import { DataClassBadge } from './labels';
+import { DataClassBadge, MarketError } from './labels';
 import { MetricsTab } from './MetricsTab';
 import {
   fmtPrice4,
@@ -44,53 +43,59 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
-const INDEX_COLUMNS: Column<MarketSummary>[] = [
-  {
-    id: 'id',
-    header: 'Dataset',
-    rowHeader: true,
-    cell: (d) => (
-      <Link to={paths.marketDataset(d.dataset_id)} className="mono">
-        {d.dataset_id}
-      </Link>
-    ),
-  },
-  { id: 'symbol', header: 'Instrument', cell: (d) => <span className="mono">{d.symbol}</span> },
-  { id: 'venue', header: 'Venue', cell: (d) => d.venue },
-  { id: 'class', header: 'Data class', cell: (d) => <DataClassBadge dataClass={d.data_class} /> },
-  { id: 'events', header: 'Events', unit: 'count', numeric: true, cell: (d) => fmtInt(d.events) },
-  { id: 'quality', header: 'Quality', cell: (d) => (d.quality.passed ? 'passed' : 'not passed') },
-];
+/** The two-sentence answer to "what is this page about", shared by the index and the workbench. */
+const L3_INTRO =
+  'Most traders see Level 2 (L2): the total size waiting at each price. Level 3 (L3) shows every individual order in those queues, so you can see who is ahead of you and what L2 hides.';
+
+function MarketCard({ d }: { d: MarketSummary }) {
+  return (
+    <article className="card mk-card" aria-labelledby={`mk-${d.dataset_id}`}>
+      <DataClassBadge dataClass={d.data_class} />
+      <h2 id={`mk-${d.dataset_id}`} className="mk-card-title">
+        {d.symbol} <span className="mk-title-sub">{d.venue}</span>
+      </h2>
+      <p className="muted">
+        {fmtInt(d.events)} order-level events {'\u00b7'} {d.quality.passed ? 'all quality checks passed' : 'some quality checks did not pass'}
+      </p>
+      <p className="mk-card-id detail-only mono">{d.dataset_id}</p>
+      <div>
+        <Link className="cta" to={paths.marketDataset(d.dataset_id, { tab: 'book' })}>
+          Open
+        </Link>
+      </div>
+    </article>
+  );
+}
 
 function MarketIndex() {
   const list = useAsync((signal) => marketApi.datasets({ signal }), []);
-  const navigate = useNavigate();
   return (
     <Workspace ownHeading scroll>
-      <div className="col mk-index">
-        <h1>Market Data Workbench</h1>
-        <p className="prose">
-          Inspect an order-level (L3) market data source step by step: what it is, whether its reconstruction is sound, the full order
-          book at any event, the events themselves, and the research measures computed from them, including what a price-level (L2)
-          view of the same book loses.
-        </p>
-        <Notice tag="Data">
-          The public workbench serves generated (synthetic) data only. Private exchange files stay on the machine that owns them and are
-          never served here.
-        </Notice>
+      <div className="page mk-index">
+        <header className="hero">
+          <p className="hero-eyebrow">Market data workbench</p>
+          <h1 className="hero-title">See every order behind the price</h1>
+          <p className="hero-lede">{L3_INTRO}</p>
+          <p className="note-sim">Synthetic market data {'\u2014'} generated, not real trading. Private exchange files are never served here.</p>
+        </header>
+        <MoreInfo summary="What the workbench shows">
+          <p>
+            Five steps for one order-level data source: what it is, whether its reconstruction is sound, the full order book at any event, the
+            events themselves, and research measures computed from them, including what a price-level (L2) view of the same book loses.
+          </p>
+        </MoreInfo>
         {list.error ? (
-          <ErrorBox error={list.error} onRetry={list.reload} />
+          <MarketError error={list.error} onRetry={list.reload} />
         ) : !list.data ? (
           <Spinner label="Loading workbench datasets" />
+        ) : list.data.items.length === 0 ? (
+          <p className="muted">No workbench dataset is available on this server.</p>
         ) : (
-          <DataTable
-            label="Workbench datasets"
-            columns={INDEX_COLUMNS}
-            rows={list.data.items}
-            rowKey={(d) => d.dataset_id}
-            onActivate={(d) => navigate(paths.marketDataset(d.dataset_id))}
-            empty="No workbench dataset is available on this server."
-          />
+          <div className="card-grid">
+            {list.data.items.map((d) => (
+              <MarketCard key={d.dataset_id} d={d} />
+            ))}
+          </div>
         )}
       </div>
     </Workspace>
@@ -325,7 +330,7 @@ function Workbench({ datasetId }: { datasetId: string }) {
   );
 
   let content: ReactNode;
-  if (summary.error) content = <ErrorBox error={summary.error} onRetry={summary.reload} />;
+  if (summary.error) content = <MarketError error={summary.error} onRetry={summary.reload} />;
   else if (!s) content = <Spinner label="Loading the dataset summary" />;
   else if (q.tab === 'dataset') content = <DatasetTab summary={s} />;
   else if (q.tab === 'validation') content = <ValidationTab summary={s} />;
@@ -408,7 +413,7 @@ function Workbench({ datasetId }: { datasetId: string }) {
             {s ? (
               <>
                 <DataClassBadge dataClass={s.data_class} />{' '}
-                <span className="mk-meta-extra">
+                <span className="mk-meta-extra detail-only">
                   {s.session} {'\u00b7'} version <HashText hash={s.dataset_version} chars={10} /> {'\u00b7'}{' '}
                 </span>
                 {fmtInt(s.events)} events
@@ -417,6 +422,7 @@ function Workbench({ datasetId }: { datasetId: string }) {
               '\u00a0'
             )}
           </p>
+          <p className="mk-lede">{L3_INTRO}</p>
         </header>
         <Tabs<MarketTab>
           label="Workbench steps"

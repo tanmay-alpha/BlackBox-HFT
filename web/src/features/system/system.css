@@ -8,3 +8,59 @@
 .kv .contents {
   display: contents;
 }
+
+/* Plain health summary above the detail tabs. */
+
+.sys-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.sys-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sys-dot {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg-2);
+}
+
+.sys-dot-ok {
+  background: var(--ok);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 20%, transparent);
+}
+
+.sys-dot-warn {
+  background: var(--warn);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 20%, transparent);
+}
+
+.sys-dot-error {
+  background: var(--error);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.sys-kpis {
+  margin-top: 8px;
+}
+
+.sys-kpis .kpi-value {
+  text-transform: capitalize;
+}
+
+.sys-tech {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-2);
+  overflow-wrap: anywhere;
+}
+
+.sys-page .system-body {
+  padding: 0;
+}

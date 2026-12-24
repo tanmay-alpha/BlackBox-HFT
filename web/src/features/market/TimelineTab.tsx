@@ -8,8 +8,9 @@ import { DataTable, type Column } from '../../components/DataTable';
 import { fmtInt } from '../../components/fmt';
 import { PaneTabs } from '../../components/PaneTabs';
 import { SplitPane } from '../../components/SplitPane';
-import { Badge, ErrorBox, Panel, Spinner } from '../../components/ui';
+import { Badge, Panel, Spinner } from '../../components/ui';
 import type { MarketEvent, MarketSummary } from './api';
+import { MarketError } from './labels';
 import { fmtPrice4, fmtSessionNs, fmtShares, itchTypeName, MAX_FROM_INDEX, topOfBook, typeCountRows } from './model';
 import { PAGE_SIZE, type EventPager } from './useEvents';
 
@@ -142,7 +143,7 @@ export function TimelineTab({
   );
 
   let table: ReactNode;
-  if (page.error) table = <ErrorBox error={page.error} onRetry={page.reload} />;
+  if (page.error) table = <MarketError error={page.error} onRetry={page.reload} />;
   else if (!page.data) table = <Spinner label="Loading events" />;
   else
     table = (

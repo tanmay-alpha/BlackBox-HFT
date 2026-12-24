@@ -1,10 +1,12 @@
 // Client for the Market Data Workbench (`/api/v1/market`, contract: docs/research/
 // MARKET_DATA_WORKBENCH.md). Every method returns exactly what the server sent; nothing is
-// synthesized, cached or retried. Timestamps are ITCH session-relative nanoseconds (since the
+// synthesized or cached. A read the server refuses as momentarily busy (`503`, reason `busy`) is
+// retried a bounded number of times (`retryBusy`); any other failure surfaces at once. Timestamps are ITCH session-relative nanoseconds (since the
 // session's midnight) and stay decimal strings here; order references are u64 decimal strings.
 // Prices are `price4` integers (quote currency x 10,000), quantities are whole shares.
 
-import { request } from '../../api/http';
+import { retryBusy } from '../../api/client';
+import { request, type RequestOptions } from '../../api/http';
 import type { components } from '../../api/v1.gen';
 import type { QualityCheck } from '../../api/types';
 
@@ -269,11 +271,16 @@ export interface BookQuery {
 
 const base = (id: string) => `/market/datasets/${enc(id)}`;
 
+/** A GET of the workbench API, retried while the server answers `503 busy`. */
+function get<T>(path: string, o: RequestOptions = {}): Promise<T> {
+  return retryBusy(() => request<T>('GET', path, o), o.signal);
+}
+
 export const marketApi = {
-  datasets: (o: Opts = {}) => request<{ items: MarketSummary[] }>('GET', '/market/datasets', o),
-  dataset: (id: string, o: Opts = {}) => request<MarketSummary>('GET', base(id), o),
+  datasets: (o: Opts = {}) => get<{ items: MarketSummary[] }>('/market/datasets', o),
+  dataset: (id: string, o: Opts = {}) => get<MarketSummary>(base(id), o),
   events: (id: string, q: EventsQuery = {}, o: Opts = {}) =>
-    request<EventsPage>('GET', `${base(id)}/events`, {
+    get<EventsPage>(`${base(id)}/events`, {
       query: {
         cursor: q.cursor ?? undefined,
         limit: q.limit,
@@ -282,11 +289,11 @@ export const marketApi = {
       },
       signal: o.signal,
     }),
-  book: (id: string, q: BookQuery, o: Opts = {}) => request<MarketBook>('GET', `${base(id)}/book`, { query: q, signal: o.signal }),
-  comparison: (id: string, o: Opts = {}) => request<MarketComparison>('GET', `${base(id)}/comparison`, o),
+  book: (id: string, q: BookQuery, o: Opts = {}) => get<MarketBook>(`${base(id)}/book`, { query: q, signal: o.signal }),
+  comparison: (id: string, o: Opts = {}) => get<MarketComparison>(`${base(id)}/comparison`, o),
   eventDetail: (id: string, index: number, q: { levels?: number; orders_per_level?: number } = {}, o: Opts = {}) =>
-    request<EventDetail>('GET', `${base(id)}/events/${index}`, { query: q, signal: o.signal }),
-  examples: (id: string, o: Opts = {}) => request<{ items: CuratedExample[] }>('GET', `${base(id)}/examples`, o),
+    get<EventDetail>(`${base(id)}/events/${index}`, { query: q, signal: o.signal }),
+  examples: (id: string, o: Opts = {}) => get<{ items: CuratedExample[] }>(`${base(id)}/examples`, o),
   metrics: (id: string, q: { max_points?: number } = {}, o: Opts = {}) =>
-    request<MarketMetrics>('GET', `${base(id)}/metrics`, { query: q, signal: o.signal }),
+    get<MarketMetrics>(`${base(id)}/metrics`, { query: q, signal: o.signal }),
 };
