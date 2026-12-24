@@ -134,7 +134,11 @@ test.describe('keyed research journey', () => {
     await page.getByRole('button', { name: 'Compare', exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/compare/pair\\?a=${runId}&b=${DEMO_RUN}`));
     await page.getByRole('button', { name: 'Create comparison' }).click();
-    await expect(page.getByText('Measured outcomes', { exact: false }).first()).toBeVisible({ timeout: 30_000 });
+    // The full tables sit behind "All details" in the simple level.
+    const details = page.getByText('All details: settings, every metric and each order');
+    await expect(details).toBeVisible({ timeout: 30_000 });
+    await details.click();
+    await expect(page.getByText('Measured outcomes', { exact: false }).first()).toBeVisible();
     // Differing settings show their plain label, with the raw configuration path as the title.
     const makerFee = page.locator('th[title="execution.fees.maker"]').first();
     await expect(makerFee).toBeVisible();

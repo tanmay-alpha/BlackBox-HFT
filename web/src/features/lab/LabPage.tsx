@@ -740,7 +740,14 @@ export default function LabPage() {
                   <span className="lab-card-kind" id={`${t}-k`}>
                     {Icon ? <Icon size={14} aria-hidden="true" /> : null}
                     <span>{strategyName(kind)}</span>
-                    {role ? <span className="lab-card-role">{ROLE_LABEL[role]}</span> : null}
+                    {role ? (
+                      <>
+                        <span className="lab-card-sep" aria-hidden="true">
+                          {'\u00b7'}
+                        </span>
+                        <span className="lab-card-role">{ROLE_LABEL[role]}</span>
+                      </>
+                    ) : null}
                   </span>
                   <span className="lab-card-q" id={`${t}-q`}>
                     {p.demonstrates}
