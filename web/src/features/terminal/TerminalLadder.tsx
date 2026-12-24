@@ -38,7 +38,11 @@ function OwnMarks({
           title={`Simulated ${o.side} order ${o.order_id}, ${fmtQty(o.qty, inst)} (modeled; not part of the reconstructed book)`}
           onClick={() => onSelect(o.order_id)}
         >
-          #{o.order_id} {o.side} {fmtQty(o.qty, inst)}
+          #{o.order_id}
+          <span className="detail-only">
+            {' '}
+            {o.side} {fmtQty(o.qty, inst)}
+          </span>
         </button>
       ))}
     </span>
@@ -65,7 +69,7 @@ export function TerminalLadder({ frame, instrument, rows, resting, selectedOrder
         rows={rows}
         caption="(displayed quantity from the dataset) · own simulated orders resting at the cursor (modeled)."
         own={{
-          header: 'Own orders',
+          header: 'Ours',
           cell: (tick) => (
             <OwnMarks orders={byTick.get(tick) ?? []} inst={instrument} selected={selectedOrder} onSelect={onSelectOrder} />
           ),

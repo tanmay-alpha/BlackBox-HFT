@@ -1056,6 +1056,10 @@ export class HeatmapRenderer {
     const label = clockLabel(this.tOf(xDev), span > 60e9 ? 1e6 : 1e3);
     const w = ctx.measureText(label).width + 10 * dpr;
     const bx = clamp(xLine - w / 2, plotX, plotX + plotW - w);
+    // Blank the axis labels the read-out would partly cover, so no tick text peeks out beside it.
+    const pad = ctx.measureText('00:00.000').width;
+    ctx.fillStyle = theme.bg;
+    ctx.fillRect(Math.max(plotX, bx - pad), plotY + plotH + 1, Math.min(plotX + plotW, bx + w + pad) - Math.max(plotX, bx - pad), this.scene.height - (plotY + plotH) - 1);
     ctx.fillStyle = theme.fg;
     ctx.fillRect(bx, plotY + plotH + 1, w, boxH + 2 * dpr);
     ctx.fillStyle = theme.bg;

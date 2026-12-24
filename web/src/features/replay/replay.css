@@ -387,3 +387,20 @@
   align-items: center;
   gap: var(--sp-2) var(--sp-3);
 }
+
+/* Simple mode: the ladder caption (frame clock) stays for screen readers only. */
+:root[data-detail='simple'] .ladder-caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  /* Vertical swipes scroll the page; horizontal drags still pan the heatmap. */
+  .heatmap-canvas {
+    touch-action: pan-y;
+  }
+}

@@ -15,7 +15,7 @@ import type { AsyncResult } from '../../components/ui';
 import { paths } from '../../shell/paths';
 import { runLabelText, useDemoTitles } from '../../components/labels';
 import { Workspace } from '../../shell/Workspace';
-import { strategyPhrase } from './strategyTitle';
+import { entryLatencyNs, strategyPhrase } from './strategyTitle';
 import './book.css';
 
 function Listing<T>({
@@ -60,14 +60,40 @@ function DatasetCard({ d }: { d: DatasetSummary }) {
   );
 }
 
+/** Study title (eyebrow) and the plain card title of a run label. */
+function runTitles(r: Run, titles: ReadonlyMap<string, string>): { eyebrow: string; title: string; sub: string | null } {
+  const text = r.label ? runLabelText(r.label, titles) : strategyName(r.strategy_kind);
+  const at = text.indexOf(': ');
+  const eyebrow = at > 0 ? text.slice(0, at) : 'Simulated strategy';
+  const rest = at > 0 ? text.slice(at + 2) : text;
+  const latency = /^(\d+(?:\.\d+)? ms) entry and response latency$/.exec(rest);
+  if (latency) return { eyebrow, title: `Watch the ${latency[1]} strategy trade`, sub: `Same strategy, ${latency[1]} delay (latency) on every order` };
+  if (r.config !== null && entryLatencyNs(r.config) !== null) return { eyebrow, title: `Watch ${strategyPhrase(r.config)} trade`, sub: rest };
+  return { eyebrow, title: rest.charAt(0).toUpperCase() + rest.slice(1), sub: null };
+}
+
+/** The cost-of-latency runs Home talks about come first, fastest first; the rest keep their order. */
+function featured(rows: Run[]): Run[] {
+  const key = (r: Run) => {
+    const m = /^cost_of_latency: (\d+(?:\.\d+)?) ms\b/.exec(r.label ?? '');
+    return m ? Number(m[1]) : Infinity;
+  };
+  return rows
+    .map((r, i) => ({ r, i, k: key(r) }))
+    .sort((a, b) => a.k - b.k || a.i - b.i)
+    .map((x) => x.r);
+}
+
 function RunCard({ r, titles }: { r: Run; titles: ReadonlyMap<string, string> }) {
+  const t = runTitles(r, titles);
   return (
     <Link className="card card-link book-card" to={paths.bookRun(r.run_id)}>
-      <span className="book-card-kicker">Watch a simulated strategy trade · {r.dataset.id}</span>
-      <span className="book-card-title">
-        {r.config === null && r.label ? runLabelText(r.label, titles) : `Watch ${strategyPhrase(r.config)} trade`}
+      <span className="book-card-kicker">
+        {t.eyebrow}
+        <span className="detail-only"> · {r.dataset.id}</span>
       </span>
-      {r.config !== null && r.label ? <span className="muted book-card-sub">{runLabelText(r.label, titles)}</span> : null}
+      <span className="book-card-title">{t.title}</span>
+      {t.sub ? <span className="muted book-card-sub">{t.sub}</span> : null}
       <span className="muted book-card-sub">
         {fmtInt(r.counts.orders)} orders · {fmtInt(r.counts.fills)} fills (orders that traded)
       </span>
@@ -157,7 +183,7 @@ export default function BookIndexPage() {
   ];
 
   return (
-    <Workspace ownHeading>
+    <Workspace scroll ownHeading>
       <div className="page book-index">
         <header className="hero">
           <p className="hero-eyebrow">Replay</p>
@@ -178,7 +204,7 @@ export default function BookIndexPage() {
               ) : (
                 <>
                   <div className="card-grid">
-                    {rows.slice(0, RUN_CARDS).map((r) => (
+                    {featured(rows).slice(0, RUN_CARDS).map((r) => (
                       <RunCard key={r.run_id} r={r} titles={demoTitles} />
                     ))}
                   </div>

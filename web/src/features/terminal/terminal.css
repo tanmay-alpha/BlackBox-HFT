@@ -593,3 +593,52 @@ details.book-window > summary {
 :root[data-detail='simple'] .book-cursor .detail-only {
   display: none;
 }
+
+/* The ladder fits its column: no sideways scroll. */
+.term-depth .table-scroll {
+  overflow-x: hidden;
+}
+
+.term-depth .ladder {
+  width: 100%;
+  table-layout: auto;
+}
+
+.term-depth .ladder-bar-cell {
+  width: 100%;
+  min-width: 24px;
+}
+
+.term-own {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.term-own-mark {
+  white-space: nowrap;
+}
+
+.term-note {
+  margin: 0;
+  color: var(--fg-2);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+}
+
+.term-howto > summary {
+  min-height: var(--h-touch, 44px);
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.term-depth .ladder :is(th, td) {
+  padding-inline: 6px;
+}
+
+.term-depth .ladder-bar-cell {
+  min-width: 12px;
+}
