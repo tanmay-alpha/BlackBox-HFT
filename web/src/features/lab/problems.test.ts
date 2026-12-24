@@ -30,4 +30,15 @@ describe('collectProblems (PHASE3_REVIEW D3: one problem per field)', () => {
     expect(p.rules).toEqual([]);
     expect(p.rawByField.get('execution.order_latency.entry_ns')?.[0]).toMatch(/ns/);
   });
+
+  it('links a rule about fields that pass their own checks to the first of them, in plain labels', () => {
+    const start = startingConfig('ds', INSTRUMENT);
+    if (start.strategy.kind.type !== 'touch_maker') throw new Error('expected a touch maker start');
+    const c: RunConfig = { ...start, strategy: { ...start.strategy, kind: { ...start.strategy.kind, order_qty: 0 } } };
+    const p = collectProblems(buildSections(c, { instrument: INSTRUMENT, presets: [] }), c);
+    expect(p.count).toBe(1);
+    expect(p.rules).toEqual([]);
+    expect(p.fields[0].fieldId).toBe('strategy.kind.order_qty');
+    expect(p.fields[0].text).not.toMatch(/order_qty|touch_maker/);
+  });
 });

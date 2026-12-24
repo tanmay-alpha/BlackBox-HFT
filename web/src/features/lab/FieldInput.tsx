@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { fmtNum } from '../../components/fmt';
 import { Badge } from '../../components/ui';
+import { useDetail } from '../../shell/settings';
 import { fieldProblem } from './fields';
 import type { Field, NumberField, OptionalNumberField } from './fields';
 
@@ -219,9 +220,10 @@ export function FieldRow<T>({ field, obj, onChange, scope, modeled }: FieldRowPr
   const errorId = `${domId}-error`;
   const problem = fieldProblem(field, obj);
   const unit = field.kind === 'number' || field.kind === 'optional_number' ? field.unit : undefined;
+  const detailed = useDetail() === 'detailed';
 
   let conversion: string | null = null;
-  if (field.kind === 'number' && field.convert) {
+  if (detailed && field.kind === 'number' && field.convert) {
     const stored = field.get(obj);
     if (Number.isFinite(stored)) {
       // Twelve decimals cover every stored fraction; trailing zeros (and a bare point) are dropped.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SubmitExperimentResult } from '../../api/model';
-import { currentJob, jobStages, jobView, stepStates } from './progress';
+import { currentJob, jobStages, jobView } from './progress';
 import type { Job } from './progress';
 
 /** A job with only the fields the Lab reads; the rest of the wire shape is not built here. */
@@ -76,27 +76,5 @@ describe('jobView (PHASE3_REVIEW D1: a queued job is never described as already 
     expect(failed.ready).toBe(false);
     expect(failed.detail).toContain('Worker crashed.');
     expect(jobStages(failed).map((s) => s.state)).toEqual(['done', 'skipped', 'error']);
-  });
-});
-
-describe('stepStates (PHASE3_REVIEW D2: no "Run · ready" while invalid)', () => {
-  it('blocks the Run step while the configuration has problems', () => {
-    const s = stepStates({ origin: 'defaults', edits: 1, problems: 1, submitted: null });
-    expect(s['lab-step-review']).toEqual({ status: '1 to fix', state: 'error' });
-    expect(s['lab-step-run'].status).toBe('blocked');
-    expect(s['lab-step-run'].status).not.toBe('ready');
-  });
-
-  it('blocks even when an earlier submission completed', () => {
-    const s = stepStates({ origin: 'preset', edits: 2, problems: 2, submitted: 'completed' });
-    expect(s['lab-step-run'].status).toBe('blocked');
-    expect(s['lab-step-configure'].state).toBe('error');
-  });
-
-  it('is ready when valid and reports the job phase after submission', () => {
-    expect(stepStates({ origin: 'preset', edits: 0, problems: 0, submitted: null })['lab-step-run']).toEqual({ status: 'ready', state: 'open' });
-    expect(stepStates({ origin: 'preset', edits: 0, problems: 0, submitted: 'queued' })['lab-step-run'].status).toBe('queued');
-    expect(stepStates({ origin: 'run', edits: 0, problems: 0, submitted: 'completed' })['lab-step-run']).toEqual({ status: 'completed', state: 'done' });
-    expect(stepStates({ origin: 'run', edits: 0, problems: 0, submitted: null })['lab-step-choose'].status).toBe('from run');
   });
 });

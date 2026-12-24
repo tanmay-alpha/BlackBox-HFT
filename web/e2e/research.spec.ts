@@ -1,5 +1,5 @@
-// Research user: enter a key, set up a run in the Strategy Lab's Guided mode (same configuration
-// as Advanced), follow the job through the queue to completion, open the run and one order,
+// Research user: enter a key, set up a run in the Strategy Lab's essentials (same configuration
+// as All settings), follow the job through the queue to completion, open the run and one order,
 // compare it with a public demo run, cancel a second (queued) job, reload with the key kept in
 // this tab's sessionStorage only, and sign out: the private run is then not visible.
 
@@ -10,9 +10,9 @@ import { expect, researchKey, shot, signIn, test } from './fixtures';
 /** A public demo run seeded by `blackbox demo seed` (content-addressed, so stable). */
 const DEMO_RUN = '253bbc23b342f373';
 
-/** Switches the Strategy Lab form to Advanced (all sections as tabs). */
+/** Switches the Strategy Lab form to All settings (all sections as tabs). */
 async function advanced(page: Page): Promise<void> {
-  await page.getByRole('group', { name: 'Form mode' }).getByRole('button', { name: 'Advanced' }).click();
+  await page.getByRole('group', { name: 'Form mode' }).getByRole('button', { name: 'All settings' }).click();
 }
 
 /** Sets the seed (a new experiment identity), submits and opens the job; returns its id from the URL. */
@@ -51,12 +51,15 @@ test.describe('keyed research journey', () => {
     expect(await page.evaluate(() => sessionStorage.getItem('bb.apiKey'))).toBe(researchKey());
     expect(await page.evaluate(() => Object.values({ ...localStorage }).some((v) => v.includes('bbk_')))).toBe(false);
 
-    // Guided mode (the default): a preset plus the essentials, edited in plain units.
+    // Essentials (the default): a starting point plus the settings that matter most, in plain units.
     await page.goto('/strategy?dataset=synthetic-demo');
-    // A preset card's radio is named by its short title and the strategy tag.
+    await expect(page.getByRole('heading', { level: 1, name: 'Run a simulation' })).toBeVisible();
+    // Signed in: no "Running needs an API key" banner.
+    await expect(page.getByTestId('lab-sign-in')).toHaveCount(0);
+    // A starting-point card's radio is named by its short title and the strategy tag.
     await page.getByRole('radio', { name: 'Baseline Touch maker Passive maker', exact: true }).check();
     const modes = page.getByRole('group', { name: 'Form mode' });
-    await expect(modes.getByRole('button', { name: 'Guided' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(modes.getByRole('button', { name: 'Essentials' })).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('tab', { name: /Seed/ })).toHaveCount(0);
     for (const [label, value] of [
       ['Entry latency', '5'],
@@ -67,14 +70,19 @@ test.describe('keyed research journey', () => {
       await input.fill(value);
       await input.blur();
     }
-    const changed = page.getByRole('region', { name: 'Changed vs preset' });
+    // The summary reads the setup back as a sentence.
+    await expect(page.getByTestId('lab-summary-sentence')).toContainText('5 ms out / 1 ms back delay');
+    await expect(page.getByTestId('lab-summary-sentence')).toContainText('maker rebate 0.5 bp, taker 3.5 bp');
+    await expect(page.getByRole('region', { name: 'Validation' })).toContainText('Ready to run');
+    // What changed sits behind "What this setup changes and assumes".
+    await page.getByText('What this setup changes and assumes').click();
+    const changed = page.getByRole('region', { name: 'Changed vs starting point' });
     await expect(changed).toContainText('Maker fee');
     await expect(changed).toContainText('-0.5 bp');
     await expect(changed).toContainText('5 ms');
-    await expect(page.getByRole('region', { name: 'Validation' })).toContainText('valid');
     await shot(page, '08-lab-guided');
 
-    // Advanced shows the same configuration object, not a copy.
+    // All settings shows the same configuration object, not a copy.
     await advanced(page);
     await page.getByRole('tab', { name: /Fees/ }).click();
     await expect(page.getByLabel('Maker fee', { exact: true })).toHaveValue('-0.5');
@@ -86,7 +94,7 @@ test.describe('keyed research journey', () => {
     const jobStatus = page.getByTestId('lab-job-status');
     await expect(jobStatus).toHaveText(/^(Queued|Running|Completed)\./);
     await expect(jobStatus).not.toContainText('Already simulated');
-    // The Lab stays on the page and links the next steps; the first is the job.
+    // The Lab stays on the page with a progress card; it links the job.
     await page.getByTestId('lab-next-job').click();
     await page.waitForURL(/\/sim\/jobs\//);
     const jobA = page.url().split('/sim/jobs/')[1].split(/[?#]/)[0];
@@ -146,7 +154,8 @@ test.describe('keyed research journey', () => {
     await page.getByLabel('Seed', { exact: true }).and(page.locator('input')).fill(String(base));
     await page.getByTestId('lab-submit').click();
     const results = page.getByRole('region', { name: 'Job and results' });
-    await expect(results.getByTestId('lab-job-status')).toContainText(`Already simulated. This exact configuration was simulated before: stored run ${runId}`);
+    await expect(results.getByTestId('lab-job-status')).toContainText('Already simulated. This exact setup was simulated before');
+    await expect(results.getByTestId('lab-next-report')).toHaveAttribute('href', `/reports/${runId}`);
     await page.getByTestId('lab-next-forensics').click();
     await expect(page).toHaveURL(new RegExp(`/forensics/${runId}`));
 
