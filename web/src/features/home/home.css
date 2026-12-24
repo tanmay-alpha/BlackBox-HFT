@@ -585,3 +585,15 @@
     grid-column: 2;
   }
 }
+
+.home-error-facts {
+  margin: 8px 0 0;
+  padding: 12px 16px;
+  list-style: none;
+  border-radius: var(--radius-2);
+  background: var(--bg-2);
+  color: var(--fg-1);
+  font-size: var(--text-xs);
+  line-height: var(--lh-xs);
+  overflow-wrap: anywhere;
+}

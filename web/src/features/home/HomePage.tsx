@@ -16,7 +16,8 @@ import {
 import { Link, Navigate, useLocation } from 'react-router-dom';
 
 import { fmtInt, fmtNum, fmtSigned } from '../../components/fmt';
-import { ErrorBox, HashText, Spinner, useAsync } from '../../components/ui';
+import { describeError } from '../../api/client';
+import { HashText, Spinner, useAsync } from '../../components/ui';
 import { plainError } from '../explore/PlainError';
 import { paths } from '../../shell/paths';
 import { useDetail } from '../../shell/settings';
@@ -199,6 +200,8 @@ function ScenarioCard({ s, tone, caption }: { s: HeadlineSide; tone: 'fast' | 's
 
 function ResultError({ error, onRetry }: { error: Error; onRetry: () => void }) {
   const p = plainError(error);
+  // The server's words, verbatim, without a second alert role: the plain sentence above is the one alert.
+  const tech = describeError(error);
   return (
     <div className="home-result-state home-error" role="alert">
       <p>
@@ -211,7 +214,11 @@ function ResultError({ error, onRetry }: { error: Error; onRetry: () => void }) 
       ) : null}
       <details className="home-error-details">
         <summary>Technical details</summary>
-        <ErrorBox error={error} />
+        <ul className="home-error-facts mono">
+          {[tech.head, tech.message, ...tech.facts].map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ul>
       </details>
     </div>
   );
