@@ -2,7 +2,7 @@
 // selected-event strip and the raw event list, so an event reads the same everywhere.
 
 import type { FlightEvent, InstrumentMeta, MarketView } from "../../api/types";
-import { fmtClock, fmtDuration, fmtNum, fmtPrice, fmtQty } from "../../components/fmt";
+import { fmtClock as fmtClockNs, fmtDuration, fmtNum, fmtPrice, fmtQty } from "../../components/fmt";
 import { reasonText } from "../../components/labels";
 import { EM_DASH, words } from "./labels";
 
@@ -61,8 +61,10 @@ export function eventTitle(ev: FlightEvent): string {
  * Labelled fields of an event body. Types this build does not know are returned as raw JSON so a
  * newer backend never produces an empty or misleading row.
  */
-export function eventFields(ev: FlightEvent, inst: InstrumentMeta): EventField[] {
+export function eventFields(ev: FlightEvent, inst: InstrumentMeta, detailed = true): EventField[] {
   const b = ev.body;
+  // Simple mode reads times in seconds; Detailed keeps the dataset clock to the nanosecond.
+  const fmtClock = (ts: number) => (detailed ? fmtClockNs(ts) : fmtSeconds(ts));
   switch (b.type) {
     case "order_intent":
       return [
@@ -176,8 +178,13 @@ export function eventFields(ev: FlightEvent, inst: InstrumentMeta): EventField[]
 }
 
 /** One-line rendering for dense tables. */
-export function eventSummary(ev: FlightEvent, inst: InstrumentMeta): string {
-  return eventFields(ev, inst)
+export function eventSummary(ev: FlightEvent, inst: InstrumentMeta, detailed = true): string {
+  return eventFields(ev, inst, detailed)
     .map(([label, value]) => `${label}: ${value}`)
     .join("  \u00b7  ");
+}
+
+/** Time after the dataset origin in seconds (`0.100 s`), for Simple mode. */
+export function fmtSeconds(relNs: number): string {
+  return `${(relNs / 1e9).toFixed(3)} s`;
 }
