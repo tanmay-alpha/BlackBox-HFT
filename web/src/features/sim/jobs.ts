@@ -181,14 +181,26 @@ export const STATE_TONE: Record<JobState, 'ok' | 'warn' | 'error' | 'neutral' | 
   expired: 'warn',
 };
 
-/** Copy rule per state (§10.4). */
+/** A job state as a friendly one-word chip. */
+export const STATE_LABEL: Record<JobState, string> = {
+  created: 'Starting',
+  queued: 'Waiting',
+  running: 'Running',
+  cancelling: 'Stopping',
+  completed: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+};
+
+/** Copy rule per state (§10.4), in plain words. */
 export const STATE_NOTE: Record<JobState, string> = {
-  created: 'Accepted, not yet queued.',
-  queued: 'Waiting for a worker.',
-  running: 'A worker holds the lease and is simulating.',
-  cancelling: 'Cancellation requested; the worker stops at its next checkpoint.',
-  completed: 'Finished; the run is stored.',
-  failed: 'The job failed; the error is shown verbatim.',
-  cancelled: 'Cancelled.',
-  expired: 'Expired by the server.',
+  created: 'Accepted; about to join the queue.',
+  queued: 'Waiting for the simulator to pick it up.',
+  running: 'The simulator is working on it now.',
+  cancelling: 'Stopping: the simulator halts at its next checkpoint.',
+  completed: 'Finished; the results are saved.',
+  failed: 'Something went wrong; the reason is shown below.',
+  cancelled: 'Cancelled before it finished; no results were saved.',
+  expired: 'The server gave up on it; no results were saved.',
 };
