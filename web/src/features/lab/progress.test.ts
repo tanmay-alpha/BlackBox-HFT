@@ -98,4 +98,9 @@ describe('runReadiness (PHASE3_REVIEW D2: never "Ready to run" while invalid)', 
     expect(runReadiness(0, 'stored').state).toBe('done');
     expect(runReadiness(0, 'failed').state).toBe('failed');
   });
+
+  it('says a key is needed instead of "Ready to run" in the public demo', () => {
+    expect(runReadiness(0, null, false)).toEqual({ state: 'needs-key', status: 'Needs an API key to run' });
+    expect(runReadiness(2, null, false).state).toBe('needs-key');
+  });
 });

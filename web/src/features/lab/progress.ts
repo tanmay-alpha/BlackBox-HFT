@@ -136,14 +136,16 @@ export function jobStages(view: JobView): { label: string; state: StageState }[]
   }
 }
 
-export type RunReadiness = 'blocked' | 'ready' | 'submitted' | 'done' | 'failed';
+export type RunReadiness = 'needs-key' | 'blocked' | 'ready' | 'submitted' | 'done' | 'failed';
 
 /**
  * What the Run step and the summary say about running the form as it stands. Problems always
  * block, whatever an earlier submission did, so it never reads "Ready to run" while invalid (D2).
  * `submitted` is the phase of the last submission when the form still holds what was submitted.
+ * Without the run scope (the public demo) nothing can run, so it says so before anything else.
  */
-export function runReadiness(problems: number, submitted: JobPhase | null): { state: RunReadiness; status: string } {
+export function runReadiness(problems: number, submitted: JobPhase | null, canRun = true): { state: RunReadiness; status: string } {
+  if (!canRun) return { state: 'needs-key', status: 'Needs an API key to run' };
   if (problems > 0) return { state: 'blocked', status: `${problems} thing${problems === 1 ? '' : 's'} to fix` };
   if (submitted === null) return { state: 'ready', status: 'Ready to run' };
   if (submitted === 'completed' || submitted === 'stored') return { state: 'done', status: 'Results ready' };
