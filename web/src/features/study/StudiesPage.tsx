@@ -10,7 +10,6 @@ import { Fragment, useEffect, useMemo, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
-import { api, DEMO_WORKSPACE, describeError, isAbort, retryBusy } from '../../api/client';
 import { usePhone } from '../../components/PaneTabs';
 import { Tabs } from '../../components/Tabs';
 import { fmtPct, fmtPnl } from '../../components/fmt';
@@ -25,7 +24,8 @@ import { STUDY_FILE, STUDY_SCHEMA, STUDY_SCHEMA_VERSION } from './contract';
 import type { PublicRun, StudyCell, StudyDataset, StudyResult, VerifiedStudy } from './contract';
 import { COMPARISON_LABEL, COMPARISON_MEANING, labelGroup, labelRun, resolveSelection, type ComparisonKind } from './explore';
 import { PUBLISHED_STUDIES, loadStudyResult, runCellKey, type StudyFailureKind } from './load';
-import { candidateRunIds, listedDemoRuns, matchRun, reproduceCommand, type ListedDemoRun, type RunLink, type StoredRunFacts } from './links';
+import { matchRun, reproduceCommand, type RunLink } from './links';
+import { loadLiveLinks, type LiveLinks } from './liveLinks';
 import {
   DATA_CLASS_MEANING,
   DESIGN_LABEL,
@@ -57,48 +57,6 @@ import './study.css';
 async function loadStudy(id: string, signal: AbortSignal): Promise<VerifiedStudy | { kind: StudyFailureKind; message: string }> {
   const r = await loadStudyResult(id, signal);
   return r.ok ? { study: r.study, sha256: r.sha256 } : { kind: r.kind, message: r.message };
-}
-
-interface LiveLinks {
-  /** `null` when the demo list could not be read. */
-  listed: ListedDemoRun[] | null;
-  stored: Map<string, StoredRunFacts>;
-  problem: string | null;
-}
-
-/** Reads the public demo list, then the stored facts of every study run a demo lists. */
-async function loadLiveLinks(study: StudyResult, signal: AbortSignal): Promise<LiveLinks> {
-  let listed: ListedDemoRun[];
-  try {
-    listed = listedDemoRuns(await api.demos(undefined, { signal }));
-  } catch (e) {
-    if (isAbort(e)) throw e;
-    return { listed: null, stored: new Map(), problem: `The public demo runs could not be read (${describeError(e).message}).` };
-  }
-  const ids = candidateRunIds([...study.cells, ...study.demo_anchors.runs], listed);
-  // The verified run list carries every fact a match checks, so no run is read by id when it is
-  // listed: one parallel `GET /runs/{id}` per candidate competed for the heavy-read permit on a
-  // cold server and was refused `503 busy` (the compare-set fix, PHASE6_RELIABILITY A1).
-  const stored = new Map<string, StoredRunFacts>();
-  let failed = 0;
-  try {
-    const list = await retryBusy(() => api.runs({ workspace: DEMO_WORKSPACE }, { signal }), signal);
-    const wanted = new Set(ids);
-    for (const r of list.items) if (wanted.has(r.run_id)) stored.set(r.run_id, r);
-  } catch (e) {
-    if (isAbort(e)) throw e;
-  }
-  // Anything not in the list is read by id one at a time, retrying a busy refusal.
-  for (const id of ids) {
-    if (stored.has(id)) continue;
-    try {
-      stored.set(id, await retryBusy(() => api.run(id, { signal }), signal));
-    } catch (e) {
-      if (isAbort(e)) throw e;
-      failed += 1;
-    }
-  }
-  return { listed, stored, problem: failed > 0 ? `${failed} of ${ids.length} stored runs could not be read; they are not linked.` : null };
 }
 
 export default function StudiesPage() {
@@ -289,7 +247,13 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
   const sel = useMemo(() => resolveSelection(study, rawCell), [study, rawCell]);
   const tabParam = params.get('tab');
   const stage: Stage = STAGES.find((s) => s.id === tabParam)?.id ?? 'overview';
-  const live = useAsync((signal) => loadLiveLinks(study, signal), [study]);
+  // A retry continues from the links already found and reads only what is still unchecked.
+  const found = useRef<LiveLinks | null>(null);
+  const live = useAsync(async (signal) => {
+    const links = await loadLiveLinks(study, signal, found.current);
+    found.current = links;
+    return links;
+  }, [study]);
   const linkOf = (run: PublicRun): RunLink =>
     live.data ? matchRun(run, live.data.listed, live.data.stored) : { kind: 'not_stored', reason: 'unchecked' };
   const allRuns = [...study.cells, ...study.demo_anchors.runs];
@@ -614,7 +578,7 @@ function StudyView({ verified }: { verified: VerifiedStudy }) {
 
   const evidence = [
     <Section title="Stored example runs you can open" id="stc-evidence" key="evidence">
-      <EvidencePanel study={study} live={live.data} loading={live.loading} linkOf={linkOf} linkById={linkById} pick={pick} />
+      <EvidencePanel study={study} live={live.data} loading={live.loading} onRetry={live.reload} linkOf={linkOf} linkById={linkById} pick={pick} />
     </Section>,
     <Section title={`Every study run (${study.cells.length})`} id="stc-cells" key="cells">
       <CellsTable study={study} linkOf={linkOf} pick={pick} />
@@ -937,6 +901,7 @@ function EvidencePanel({
   study,
   live,
   loading,
+  onRetry,
   linkOf,
   linkById,
   pick,
@@ -944,6 +909,7 @@ function EvidencePanel({
   study: StudyResult;
   live: LiveLinks | null;
   loading: boolean;
+  onRetry: () => void;
   linkOf: (r: PublicRun) => RunLink;
   linkById: (id: string) => RunLink;
   pick: Pick;
@@ -960,7 +926,10 @@ function EvidencePanel({
       {loading && !live ? <Spinner label="Checking stored public runs" /> : null}
       {live?.problem ? (
         <Notice tag="Not linked" tone="warn">
-          {live.problem}
+          {live.problem}{' '}
+          <button type="button" className="btn-link" disabled={loading} onClick={onRetry}>
+            {loading ? 'Checking again' : 'Check again'}
+          </button>
         </Notice>
       ) : null}
       <div className="table-scroll">

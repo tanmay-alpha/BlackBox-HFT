@@ -28,11 +28,12 @@ export async function signIn(page: Page): Promise<void> {
 }
 
 // An automatic fixture covers every page: no console errors, uncaught exceptions, failed requests
-// or HTTP errors, except statuses a test declares it expects.
-export const test = base.extend<{ browserHealth: void; allowStatus: number[] }>({
+// or HTTP errors, except statuses (`allowStatus`) and failed requests (`allowFailed`) a test provokes on purpose.
+export const test = base.extend<{ browserHealth: void; allowStatus: number[]; allowFailed: boolean }>({
   allowStatus: [[], { option: true }],
+  allowFailed: [false, { option: true }],
   browserHealth: [
-    async ({ context, allowStatus }, use) => {
+    async ({ context, allowStatus, allowFailed }, use) => {
       const errors: string[] = [];
       context.on('page', (page) => {
         page.on('console', (message) => {
@@ -42,7 +43,7 @@ export const test = base.extend<{ browserHealth: void; allowStatus: number[] }>(
       });
       context.on('requestfailed', (request) => {
         const why = request.failure()?.errorText ?? '';
-        if (!/ERR_ABORTED|NS_BINDING_ABORTED/.test(why)) errors.push(`${request.method()} ${request.url()}: ${why}`);
+        if (!allowFailed && !/ERR_ABORTED|NS_BINDING_ABORTED/.test(why)) errors.push(`${request.method()} ${request.url()}: ${why}`);
       });
       context.on('response', (response) => {
         if (response.status() >= 400 && !allowStatus.includes(response.status())) errors.push(`${response.status()} ${response.url()}`);

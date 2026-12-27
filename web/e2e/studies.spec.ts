@@ -8,9 +8,32 @@
 
 import { createHash } from 'node:crypto';
 
+import type { Page } from '@playwright/test';
+
 import { expect, shot, test } from './fixtures';
 
 const STUDY = '**/study-results/exec-validation/study-result.json';
+
+/** Two `execution_validation` runs the study links: the heavy-tail run and the last anchor. */
+const HEAVY = '08200b05ca35723f';
+const LAST = '4d0de6620234a7fe';
+const anchor = (page: Page, id: string) => page.locator(`[data-testid="study-anchor"][data-run-id="${id}"]`);
+const RUN_LIST = /\/api\/v1\/runs\?/;
+const RUN_BY_ID = /\/api\/v1\/runs\/[0-9a-f]{16}$/;
+
+interface ListedRun {
+  run_id: string;
+  dataset: { events_sha256: string };
+}
+
+/** Serves the real run list with `edit` applied to its items. */
+async function editRunList(page: Page, edit: (items: ListedRun[]) => ListedRun[]): Promise<void> {
+  await page.route(RUN_LIST, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    await route.fulfill({ response, json: { ...body, items: edit(body.items) } });
+  });
+}
 
 test.describe('execution study viewer', () => {
   test('index, verified study, labels, charts, stored-run links and reproduction', async ({ page }) => {
@@ -225,5 +248,68 @@ test.describe('execution study viewer', () => {
     await tabs.getByRole('tab', { name: 'Uncertainty' }).click();
     await expect(page.getByTestId('study-uncertainty')).toBeVisible();
     await expect(page.getByTestId('study-seed-strip')).toBeVisible();
+  });
+
+  test('a stalled last lookup is given up, keeps the study and earlier links, and can be checked again', async ({ page }) => {
+    await page.clock.install();
+    await editRunList(page, (items) => items.filter((r) => r.run_id !== LAST));
+    await page.route(RUN_BY_ID, () => {}); // never answered
+    const asked = page.waitForRequest(RUN_BY_ID);
+    await page.goto('/studies/exec-validation');
+    expect((await asked).url()).toContain(LAST);
+    await expect(page.getByText('Checking stored public runs')).toBeVisible();
+    await page.clock.fastForward(21_000);
+
+    await expect(page.getByText('1 of 7 stored runs could not be read; they are not linked.')).toBeVisible();
+    await expect(page.getByText('Checking stored public runs')).toHaveCount(0);
+    await expect(page.getByTestId('study-matrix-normal_liquidity')).toBeVisible();
+    await expect(anchor(page, HEAVY)).toHaveAttribute('data-link', 'stored');
+    await expect(anchor(page, LAST)).toContainText('Stored public runs not checked');
+    await anchor(page, LAST).scrollIntoViewIfNeeded();
+    await shot(page, 'studies-links-stalled');
+
+    await page.unroute(RUN_BY_ID);
+    await page.getByRole('button', { name: 'Check again' }).click();
+    await expect(anchor(page, LAST)).toHaveAttribute('data-link', 'stored');
+    await expect(anchor(page, HEAVY)).toHaveAttribute('data-link', 'stored');
+    await expect(page.getByRole('button', { name: /Check/ })).toHaveCount(0);
+  });
+
+  test('leaving the page cancels the open lookup and starts no other', async ({ page }) => {
+    await editRunList(page, () => []);
+    const byId: string[] = [];
+    await page.route(RUN_BY_ID, (route) => void byId.push(route.request().url())); // never answered
+    const asked = page.waitForRequest(RUN_BY_ID);
+    await page.goto('/studies/exec-validation');
+    await asked;
+    const cancelled = page.waitForEvent('requestfailed', (r) => RUN_BY_ID.test(r.url()));
+    await page.getByTestId('study-view').getByRole('link', { name: 'Studies', exact: true }).click();
+    await expect(page.getByTestId('study-index')).toBeVisible();
+    expect((await cancelled).failure()?.errorText).toContain('ERR_ABORTED');
+    expect(byId).toHaveLength(1);
+  });
+
+  test('a stored run on a genuinely different dataset is not linked and offers no retry', async ({ page }) => {
+    await editRunList(page, (items) => items.map((r) => (r.run_id === HEAVY ? { ...r, dataset: { ...r.dataset, events_sha256: '9'.repeat(64) } } : r)));
+    await page.goto('/studies/exec-validation');
+    await expect(anchor(page, LAST)).toHaveAttribute('data-link', 'stored');
+    await expect(anchor(page, HEAVY)).toHaveAttribute('data-link', 'not_stored');
+    await expect(anchor(page, HEAVY)).toContainText('different dataset hash: not linked');
+    await expect(page.getByRole('button', { name: 'Check again' })).toHaveCount(0);
+  });
+
+  test.describe('offline API', () => {
+    test.use({ allowFailed: true });
+
+    test('the verified study stays readable and the links resolve once the API is back', async ({ page }) => {
+      await page.route('**/api/v1/**', (route) => route.abort('internetdisconnected'));
+      await page.goto('/studies/exec-validation');
+      await expect(page.getByText('The public demo runs could not be read')).toBeVisible();
+      await expect(page.getByTestId('study-matrix-normal_liquidity')).toBeVisible();
+      await expect(anchor(page, HEAVY)).toContainText('Stored public runs not checked');
+      await page.unroute('**/api/v1/**');
+      await page.getByRole('button', { name: 'Check again' }).click();
+      await expect(anchor(page, HEAVY)).toHaveAttribute('data-link', 'stored');
+    });
   });
 });
