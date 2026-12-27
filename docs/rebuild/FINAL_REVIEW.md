@@ -58,7 +58,8 @@ Decisions per donor are in REUSE_MATRIX; licences and provenance in OSS_LICENSES
 
 ## D. Visual results
 
-Screenshots are in `docs/rebuild/img/`.
+Screenshots are in `docs/rebuild/img/`. Sets marked "in history" were removed from the tree later and remain in
+[`docs/rebuild/img/` at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img).
 
 | Journey point | Before (production, `48e277b`) | After (rebuild) |
 |---|---|---|
@@ -71,9 +72,10 @@ Screenshots are in `docs/rebuild/img/`.
 | Order forensics | `before-forensics-order-1440.webp` | `responsive-forensics-run-orders-0-{1440,768,390}.webp` |
 | Assumptions | raw hash and JSON (UI_PROTOTYPE_COMPARISON, journey step 7) | `final-1280-assumptions.webp`, `final-390-guide-step3.webp` |
 | Research journey | — | `rj-lab-guided.webp`, `rj-compare.webp`, `rj-sweep.webp`, `rj-signed-out.webp` |
-| All 12 workspaces at 1440/768/390 | — | `responsive-<route>-<width>.webp` (RESPONSIVE_RESULTS) |
+| All 12 workspaces at 1440/768/390 | — | `responsive-<route>-<width>.webp` (RESPONSIVE_RESULTS; in history except the order forensics set above) |
 
-Prototype review screenshots: `review-A-*`, `review-B-*`, `protoA-*`, `protoB-*` (UI_PROTOTYPE_COMPARISON).
+Prototype review screenshots: `review-A-*`, `review-B-*` (UI_PROTOTYPE_COMPARISON). The builders' own captures,
+`protoA-*` and `protoB-*`, are in history.
 
 ## E. Functional journeys
 
