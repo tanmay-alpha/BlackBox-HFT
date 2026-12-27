@@ -5,7 +5,7 @@ data-contract change.
 
 ## Baseline (production `96a3ccb`, before)
 
-Screenshots: `img/p3-before-{explore,lab,replay,risk,order}-{1440,390}.webp`. No overflow or console errors.
+Screenshots of that production build: `img/p3-review-prod-{explore,lab,replay,risk,order}-{1440,390}.webp`. No overflow or console errors.
 Main problems found:
 - On Explore at 1440 the chart started at y≈581 and was cut off at the bottom of the window.
 - The Strategy Lab showed three dense columns at once.
@@ -44,7 +44,7 @@ Main problems found:
 | Smoke | 8/8 PASS |
 | Anonymous acceptance | 7/7 PASS |
 | Authenticated journey (new Lab flow) | PASS. Job `01a1df60-f94b-782d-9332-6cf1e88ed3d9`, run `2bfae0fdd474731a`; result sha `bb34d8c5…` identical to the earlier releases, so simulation output is unchanged; comparison 201, report 200, anonymous 404, re-auth OK, 0 page errors |
-| Overflow and console | no overflow on 5 pages at 1440 and 390; no console errors. Screenshots `img/p3-after-prod-*.webp` |
+| Overflow and console | no overflow on 5 pages at 1440 and 390; no console errors. Screenshots `p3-after-prod-*.webp` are in the [Git history at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img) |
 | API calls per page (unchanged) | Explore 11, Lab 5, Replay 7, Risk 7 (was 5: adds the comparisons lookup), Order 6 |
 
 Rollback: redeploy image `sha256:565fc4041b13789b069e6a793d2200ad5bced103b33e7991f090cded294c2d86` (release

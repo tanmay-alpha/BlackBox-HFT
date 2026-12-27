@@ -8,7 +8,7 @@ Status of each deliverable on `main` `55084c0` (2026-11-17). Production: **relea
 | Deliverable | Evidence | Status |
 |---|---|---|
 | Review record with defect matrix, regression tests, independent review (7.90) | `docs/rebuild/PHASE31_UI_REVIEW.md` | Done |
-| Before/after screenshots 360–1440 px | `docs/rebuild/img/p3-*.webp` | Done |
+| Before/after screenshots 360–1440 px | `docs/rebuild/img/p3-review-*.webp` (390 and 1440 px); other widths and the per-page `p3-*` sets are in the [Git history at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img) | Done |
 | Shell, component and page changes | `web/src/shell/`, `web/src/components/`, `web/src/features/*/` (modified) | Done |
 | E2E coverage | `web/e2e/responsive.spec.ts`, `web/e2e/a11y-keyboard.spec.ts`, `web/e2e/measure.ts`, `web/e2e/research.spec.ts` (52/52 locally, CI e2e green) | Done |
 
