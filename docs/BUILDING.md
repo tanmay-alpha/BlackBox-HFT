@@ -2,10 +2,10 @@
 
 ## Requirements
 
-- Rust 1.91.1 or newer (the pinned engine's minimum).
+- Rust 1.94 or newer (`rust-version` in `Cargo.toml`; the pinned engine itself needs 1.91.1).
 - A C compiler. The engine's `backtest` feature depends on the `zip` crate with default features,
   which builds `zstd` from C source.
-- Node.js 20 or newer and npm, for the web UI.
+- Node.js 22.12 or newer (CI uses 22 and 24) and npm, for the web UI.
 
 On Linux and macOS the system compiler is enough. On Windows with the Visual Studio Build Tools
 ("Desktop development with C++") installed, the default `x86_64-pc-windows-msvc` toolchain works
@@ -14,7 +14,7 @@ with no further setup.
 ```
 cargo build --release
 cargo test --workspace
-cd web && npm install && npm run build
+cd web && npm ci && npm run build
 ```
 
 ## Windows without the Visual Studio Build Tools

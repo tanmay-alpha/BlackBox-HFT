@@ -200,6 +200,7 @@ excluded from the result hash ([EXPERIMENT_REPRODUCIBILITY.md](EXPERIMENT_REPROD
 | Σ signed fill quantity = final position; each fill's `position_after` is the running sum; fills in tape order | `invariants.rs` |
 | Fill `value` = `contract_size × price × qty` | `invariants.rs` |
 | Ledger = engine local account under `no_partial_fill` | `invariants.rs` (every `no_partial_fill` configuration of the sweep), real-data table above |
+| Position, cash, fees, realized and unrealized P&L of a partially filled buy and a multi-level sell that flips the position, contract size 10, against hand-computed values | `engine_adapter.rs::partial_fills_and_a_flipping_sweep_match_the_hand_computed_account` |
 | Expected gap under `partial_fill` | `engine_adapter.rs::partial_maker_fills_are_all_counted_and_the_engine_gap_is_reported`, `engine_defects.rs::upstream_local_account_undercounts_partial_fills` |
 | Metrics on a hand-computed three-fill example (spread capture, markouts) | `metrics::tests::three_fill_example_matches_hand_computation` |
 

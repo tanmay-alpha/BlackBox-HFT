@@ -1,0 +1,67 @@
+{
+  "dataset_id": "synthetic-demo",
+  "strategy": {
+    "interval_ns": 100000000,
+    "kind": {
+      "type": "scripted",
+      "orders": [
+        {
+          "at_tick": 40,
+          "slot": 0,
+          "side": "buy",
+          "price": {
+            "type": "from_touch",
+            "offset": 0
+          },
+          "qty": 1.5,
+          "tif": "gtc",
+          "ord_type": "limit",
+          "cancel_after_ticks": null,
+          "label": "join the best bid: filled in pieces"
+        },
+        {
+          "at_tick": 400,
+          "slot": 0,
+          "side": "sell",
+          "price": {
+            "type": "from_touch",
+            "offset": 30
+          },
+          "qty": 4.0,
+          "tif": "ioc",
+          "ord_type": "limit",
+          "cancel_after_ticks": null,
+          "label": "sell through several bid levels"
+        }
+      ]
+    }
+  },
+  "execution": {
+    "exchange_model": "partial_fill",
+    "queue_model": {
+      "type": "power_prob3",
+      "n": 3.0
+    },
+    "order_latency": {
+      "type": "constant",
+      "entry_ns": 1000000,
+      "response_ns": 1000000
+    },
+    "feed_latency_offset_ns": 0,
+    "fees": {
+      "maker": 0.0002,
+      "taker": 0.0004
+    }
+  },
+  "risk": {
+    "max_position": 5.0,
+    "max_order_qty": 5.0,
+    "max_open_orders": 8,
+    "max_drawdown": null
+  },
+  "record": {
+    "sample_every_ticks": 1,
+    "max_queue_updates_per_order": 2000
+  },
+  "seed": 1
+}

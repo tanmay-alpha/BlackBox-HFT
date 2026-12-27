@@ -202,6 +202,11 @@ config hash, so the prefix is the strongest config check available. Labels, posi
 ids are never used. A stored run whose `result_sha256` differs is still linked (same inputs) and
 says "result hash differs (other platform class)".
 
+The lookup (`liveLinks.ts`) is optional and always settles. When no listed demo run matches, no run is read. Otherwise
+the run list is read once and anything missing from it by id, one at a time; a read is given up after 20 s and the
+by-id reads stop after 45 s in all. The study and the links already found stay; "Check again" reads only what is
+still unchecked. A dataset hash mismatch is a finding, not a failure, and offers no retry.
+
 Chain for a linked run: Run (`/forensics/<run>`), Comparison (`/compare/pair?a=<ref>&b=<run>`,
 only when the reference run is linked too), First divergence (`/book/runs/<run>?t=<decision
 ns>&order=<id>`) and Order forensics (`/forensics/<run>/orders/<id>`), both only for an aligned

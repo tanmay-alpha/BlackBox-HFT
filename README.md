@@ -61,7 +61,7 @@ audit findings and fixes: [docs/rebuild/PHASE11_AUDIT.md](docs/rebuild/PHASE11_A
 | Platform | axum `/api/v1` with a generated OpenAPI contract, Postgres job queue with leases, heartbeats and cancellation, content-addressed run bundles in Blob storage, scoped peppered API keys, audit log, metered storage, database-free anonymous reads |
 | Frontend | React + TypeScript console (Vercel) with deep-linkable replay, comparisons, sweeps and studies; keyboard and screen-reader audited; mobile CLS checked under throttling |
 | Operations | Render image deployed by digest, smoke and production browser suites, 512 MB memory budget held in a local fixture, secret scanning per commit, dependency audit |
-| Verification | 593 Rust tests, 327 Vitest tests, 117 Playwright scenarios locally, production acceptance suite (16 tests including a keyed research journey) |
+| Verification | 594 Rust tests, 337 Vitest tests, 121 Playwright scenarios locally, production acceptance suite (16 tests including a keyed research journey) |
 
 ## What it does
 
@@ -121,6 +121,49 @@ Details and evidence: [docs/EXECUTION_MODEL.md](docs/EXECUTION_MODEL.md).
 ## Quick start
 
 Prerequisites and platform notes are in [docs/BUILDING.md](docs/BUILDING.md).
+
+### Shortest demo: command line, no database
+
+```
+cargo build --release --locked --bin blackbox
+target/release/blackbox synth
+target/release/blackbox run --preset maker_baseline        # 1 ms order latency
+target/release/blackbox run --preset maker_slow            # 50 ms order latency, nothing else changed
+target/release/blackbox compare 253bbc23b342f373 d6a57aed972e18d0
+```
+
+| Expected | `maker_baseline` | `maker_slow` |
+|---|---|---|
+| Run id (hash of dataset, engine and configuration) | `253bbc23b342f373` | `d6a57aed972e18d0` |
+| Simulated fills | 1,241 | 745 |
+| Fees (quote) | 74.461053 | 44.700682 |
+| Net P&L (quote) | -74.709553 | -44.836182 |
+
+The comparison reports the first divergence at order 0: decided at 0.100 s in both runs, it reaches the exchange at
+0.101 s or 0.150 s. The slow run loses less almost entirely because it fills less and so pays 29.76 less in fees; that is
+not evidence that slower is better, and nothing here shows a trading advantage. Running a command again
+in an empty `--data-dir` prints the same `result sha256` on the same platform class ([Reproducibility](#reproducibility)).
+
+One order filled in pieces, and why the engine's own account then disagrees with the ledger:
+
+```
+target/release/blackbox run --config docs/examples/partial-fill-trace.json
+target/release/blackbox explain 0360a8f77b733b63 10240
+```
+
+The run prints `LEDGER DISAGREES` on purpose: 7 fills, fees 57.001001 and position -2.5 in BlackBox's ledger, against 2
+trades, 14.142182 and -0.598 in the engine's local account, which applies only `Filled` responses
+([docs/PNL_ACCOUNTING.md](docs/PNL_ACCOUNTING.md#engine-cross-check)).
+
+| To read | Start at |
+|---|---|
+| Simulation loop, engine cross-check | `crates/bb-sim/src/lib.rs`: `simulate_with`, `Harness::engine_check` |
+| Flight recorder on two clocks | `crates/bb-sim/src/taps.rs`, `crates/bb-sim/src/tape.rs`: `Inner::commit` |
+| Ledger, and an account worked out by hand | `crates/bb-sim/src/ledger.rs`: `Book::apply`; `crates/bb-sim/tests/engine_adapter.rs` |
+| Order explanations and run comparison | `crates/bb-forensics/src/explain.rs`, `crates/bb-forensics/src/compare.rs` |
+| Study viewer | `web/src/features/study/` |
+
+### Console
 
 With Docker (Postgres 18 and the all-in-one image, [docker-compose.yml](docker-compose.yml)):
 

@@ -6,7 +6,9 @@ mod common;
 use bb_core::{
     Clock, OrderStatus, ReqKind, Side, Source, Tif,
     config::{ExchangeModel, OrderLatencyConfig, QueueModelConfig},
+    dataset::InstrumentMeta,
     flight::{FlightBody, QueueCause, RiskRule},
+    hash::sha256_json,
     strategy::order_id,
 };
 use common::*;
@@ -879,4 +881,104 @@ fn drawdown_halt_does_not_use_fills_the_host_has_not_been_told_about() {
         .find(|e| matches!(e.body, FlightBody::RiskHalt { .. }))
         .expect("the halt fires once the fill is known");
     assert_eq!(halt.ts, tick_ts(3));
+}
+
+/// The whole account of one round trip, worked out on paper for a contract of 10 units: a buy of 3
+/// filled 1 + 2 at 100.0 as maker, then a sell of 8 that sweeps 2 at 101.0 and 5 at 100.5 as taker,
+/// closing the long inside the second level and opening a short of 4. `realized + unrealized = cash
+/// + marked position` alone cannot find a wrong multiplier while every contract has size 1.
+#[test]
+fn partial_fills_and_a_flipping_sweep_match_the_hand_computed_account() {
+    let mut m = Mkt::standard();
+    m.trade(20 * MS, Side::Sell, 100.0, 6.0)
+        .bid(20 * MS, 100.0, 4.0)
+        // At the exchange before the 30 ms tick; its notice arrives after it.
+        .trade(29 * MS + 500 * US, Side::Sell, 100.0, 2.0)
+        .bid(29 * MS + 500 * US, 100.0, 2.0)
+        .ask(35 * MS, 101.0, 0.0)
+        .ask(35 * MS, 101.5, 0.0)
+        .bid(35 * MS, 101.0, 2.0)
+        .bid(35 * MS, 100.5, 5.0)
+        // Final mid: (100.5 + 101.5) / 2 = 101.0.
+        .bid(70 * MS, 101.0, 0.0)
+        .ask(70 * MS, 101.5, 5.0)
+        .keepalive(80 * MS);
+    let mut cfg = config();
+    cfg.execution.exchange_model = ExchangeModel::PartialFill;
+    cfg.execution.order_latency = OrderLatencyConfig::Jitter {
+        entry_ns: ENTRY,
+        response_ns: RESPONSE,
+        jitter_ns: 500 * US,
+    };
+    cfg.seed = 42;
+    let once = || {
+        bb_sim::simulate(
+            &bb_sim::SimInput {
+                events: &m.rows,
+                instrument: InstrumentMeta {
+                    contract_size: 10.0,
+                    ..INST
+                },
+                origin_ns: ORIGIN,
+                config: &cfg,
+            },
+            Box::new(Script::new(vec![
+                (0, buy(0, 100.0, 3.0, Tif::Gtc)),
+                (4, sell(0, 100.5, 8.0, Tif::Ioc)),
+            ])),
+        )
+        .unwrap()
+    };
+    let out = once();
+    let close = |got: f64, want: f64, what: &str| {
+        assert!((got - want).abs() < 1e-9, "{what}: {got}, expected {want}");
+    };
+
+    // Value = 10 x price x quantity; fees are 2 bp (maker) and 5 bp (taker) of it.
+    let expected = [
+        // price, qty, maker, value, fee, position after, realized
+        (100.0, 1.0, true, 1_000.0, 0.2, 1.0, 0.0),
+        (100.0, 2.0, true, 2_000.0, 0.4, 3.0, 0.0),
+        (101.0, 2.0, false, 2_020.0, 1.01, 1.0, 20.0),
+        (100.5, 5.0, false, 5_025.0, 2.5125, -4.0, 5.0),
+    ];
+    assert_eq!(out.fills.len(), expected.len());
+    for (f, (price, qty, maker, value, fee, position, realized)) in out.fills.iter().zip(expected) {
+        assert_eq!((f.price_tick, f.maker), (tk(price), maker));
+        close(f.qty, qty, "quantity");
+        close(f.value, value, "value");
+        close(f.fee, fee, "fee");
+        close(f.position_after, position, "position");
+        close(f.realized_pnl, realized, "realized by the fill");
+    }
+
+    let last = out.equity.last().unwrap();
+    close(last.position, -4.0, "final position");
+    close(last.cash, -3_000.0 + 7_045.0, "cash before fees");
+    close(last.fees, 4.1225, "fees");
+    close(last.realized_pnl, 25.0, "realized");
+    close(
+        last.unrealized_pnl,
+        -20.0,
+        "unrealized: short 4 x 10 from 100.5, mid 101.0",
+    );
+    close(last.equity, 25.0 - 20.0 - 4.1225, "net");
+
+    // At the 30 ms tick the second maker fill has happened but the host has not been told.
+    let at_30 = out.equity.iter().find(|s| s.ts == 30 * MS).unwrap();
+    assert_eq!((at_30.position, at_30.known_position), (3.0, 1.0));
+
+    // The engine's own account applied one response, the `Filled` that ended the buy.
+    let c = &out.engine_check;
+    assert_eq!((c.ledger_fills, c.engine_num_trades), (4, 1));
+    close(c.ledger_position, -4.0, "ledger of known fills");
+    close(c.engine_position, 2.0, "engine account");
+
+    // Seeded jitter: a second run writes the same tape, fills and equity.
+    let again = once();
+    assert_eq!(
+        sha256_json(&(&out.tape, &out.fills, &out.equity)),
+        sha256_json(&(&again.tape, &again.fills, &again.equity))
+    );
+    check_causality(&out, &cfg);
 }
