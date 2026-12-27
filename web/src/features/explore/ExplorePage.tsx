@@ -579,7 +579,7 @@ function Loaded({ exp, scroller }: { exp: Experiment; scroller: RefObject<HTMLDi
         <p className="ex-deeper">
           Go deeper: <Link to={paths.comparePair(story.fast.runId, story.slow.runId)}>the stored comparison</Link> ·{' '}
           <Link to={paths.compareSet({ runs, demo: story.demo.id })}>detailed research view</Link> ·{' '}
-          <Link to={paths.research()}>research home</Link> · <Link to={paths.overview()}>all experiments</Link>
+          <Link to={paths.research()}>research findings</Link> · <Link to={paths.overview()}>all experiments</Link>
         </p>
       </div>
     </>

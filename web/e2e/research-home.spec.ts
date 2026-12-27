@@ -165,6 +165,12 @@ test.describe('research home', () => {
     await ready(page);
   });
 
+  test('an unknown address says so in the title and heading', async ({ page }) => {
+    await page.goto('/no-such-page');
+    await expect(page).toHaveTitle('Page not found \u2014 BlackBox HFT');
+    await expect(page.getByRole('heading', { level: 1, name: 'Page not found' })).toBeAttached();
+  });
+
   test('reachable from the command palette and from a study; studies have their own title', async ({ page }) => {
     await page.goto('/');
     await page.keyboard.press('Control+k');

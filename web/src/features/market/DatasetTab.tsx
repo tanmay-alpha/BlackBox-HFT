@@ -22,7 +22,7 @@ export function DatasetTab({ summary }: { summary: MarketSummary }) {
   return (
     <div className="mk-scroll">
       <div className="col mk-stack">
-        <Panel title="Source" basis="observed" caption="As recorded in the workbench artifact. Source data here means present in the message stream.">
+        <Panel title="Source" basis="observed" caption="As recorded in the workbench artefact. Source data here means present in the message stream.">
           <dl className="kv">
             <dt>Data class</dt>
             <dd>

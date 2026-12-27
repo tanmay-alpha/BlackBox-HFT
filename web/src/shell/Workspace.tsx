@@ -51,7 +51,8 @@ export const DENSITIES: { id: Density; label: string }[] = [
 export function Workspace({ context, toolbar, layout = false, children, scroll = false, ownHeading = false }: WorkspaceProps) {
   const { pathname } = useLocation();
   const def = workspaceFor(pathname);
-  const name = def?.name ?? 'BlackBox HFT';
+  // Only the not-found page sits outside every workspace.
+  const name = def?.name ?? 'Page not found';
   useDocumentTitle(name, context);
   const { density, setDensity } = useSettings();
   const [reset, setReset] = useState(0);

@@ -53,8 +53,8 @@ function NotFoundPage() {
     <Workspace>
       <Empty>
         <p>
-          No view at <span className="mono">{location.pathname}</span>. <Link to={paths.explore()}>Go to the latency experiment</Link> or{' '}
-          <Link to={paths.overview()}>all experiments</Link>.
+          There is no page at <span className="mono">{location.pathname}</span>. Go to the <Link to={paths.home()}>home page</Link> or the{' '}
+          <Link to={paths.explore()}>latency experiment</Link>.
         </p>
       </Empty>
     </Workspace>

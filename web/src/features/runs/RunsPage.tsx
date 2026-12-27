@@ -120,7 +120,7 @@ function RunRow({
   const label = run.label
     ? STUDY_LABEL.exec(run.label)?.[2].replace(/\b([Rr])isk-adverse\b/g, '$1isk-averse') ?? runLabelText(run.label, titles)
     : `Run ${run.run_id.slice(0, 8)}`;
-  const utc = `${fmtNsUtc(run.created_at_ns, 0)} UTC`;
+  const utc = fmtNsUtc(run.created_at_ns, 0);
   return (
     <li className={`runs-row${pickIndex >= 0 ? ' is-picked' : ''}`}>
       {compare ? (

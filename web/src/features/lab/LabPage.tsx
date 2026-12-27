@@ -18,7 +18,7 @@ import type { Preset, RunConfig } from '../../api/types';
 import { JsonBlock } from '../../components/data';
 import { assumptionsLabel, queueModelLabel, STRATEGY_INFO } from '../../components/describe';
 import { fmtBytes, fmtDuration, fmtInt } from '../../components/fmt';
-import { pathLabel } from '../../components/labels';
+import { pathLabel, runLabelText, useDemoTitles } from '../../components/labels';
 import { Tabs } from '../../components/Tabs';
 import { Badge, Empty, ErrorBox, MoreInfo, Spinner, useAsync } from '../../components/ui';
 import { GatedButton, useAccess } from '../../shell/access';
@@ -136,8 +136,8 @@ function strategyName(type: string | null): string {
   return type !== null && type in STRATEGY_INFO ? STRATEGY_INFO[type as keyof typeof STRATEGY_INFO].label : (type ?? 'unknown strategy');
 }
 
-function runOptionLabel(r: Run): string {
-  const name = r.label ? `${r.label} ` : '';
+function runOptionLabel(r: Run, titles: ReadonlyMap<string, string>): string {
+  const name = r.label ? `${runLabelText(r.label, titles)} \u00b7 ` : '';
   return `${name}${r.run_id} \u00b7 ${strategyName(r.strategy_kind)} \u00b7 ${r.dataset.id}`;
 }
 
@@ -363,6 +363,7 @@ export default function LabPage() {
   const [datasetId, setDatasetId] = useState<string | null>(null);
   const [config, setConfig] = useState<RunConfig | null>(null);
   const [origin, setOrigin] = useState<Origin>({ type: 'defaults' });
+  const demoTitles = useDemoTitles();
   const [baseRunId, setBaseRunId] = useState('');
   const [label, setLabel] = useState('');
   const [submitting, setSubmitting] = useState<SubmitMode | null>(null);
@@ -1121,7 +1122,7 @@ export default function LabPage() {
                 {baseRunId !== '' && !runs.data?.items.some((r) => r.run_id === baseRunId) ? <option value={baseRunId}>{baseRunId}</option> : null}
                 {(runs.data?.items ?? []).map((r) => (
                   <option key={r.run_id} value={r.run_id}>
-                    {runOptionLabel(r)}
+                    {runOptionLabel(r, demoTitles)}
                   </option>
                 ))}
               </select>
@@ -1331,7 +1332,7 @@ export default function LabPage() {
     <Workspace context={datasetId} scroll ownHeading>
       <div className="lab-page">
         <header className="lab-hero">
-          <p className="lab-eyebrow">Strategy Lab</p>
+          <p className="lab-eyebrow">Simulator</p>
           <h1 className="lab-title">Run a simulation</h1>
           <p className="lab-hero-lede">
             Test a trading strategy on replayed market data in three steps: pick a starting point, adjust it if you like, and run it.

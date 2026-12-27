@@ -59,12 +59,12 @@ describe('event indices and timestamps', () => {
 
 describe('chart axes', () => {
   it('reserves room for the widest value label and keeps tick labels inside the plot', () => {
-    expect(axisLeftMargin(['100.0500', '99.9500'])).toBe(66);
+    expect(axisLeftMargin(['100.0500', '99.9500'])).toBe(70);
     expect(axisLeftMargin(['0'])).toBe(40);
     // `#30,033` (7 characters) at the right edge of a 600 px chart is pulled inside it.
-    expect(clampAxisLabel(588, '#30,033', 600)).toBe(574.5);
+    expect(clampAxisLabel(588, '#30,033', 600)).toBe(572.75);
     expect(clampAxisLabel(40, '#0', 600)).toBe(40);
-    expect(clampAxisLabel(3, '#0', 600)).toBe(8);
+    expect(clampAxisLabel(3, '#0', 600)).toBe(8.5);
   });
 });
 

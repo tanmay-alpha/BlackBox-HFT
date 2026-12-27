@@ -12,6 +12,7 @@ import { api } from "../../api/client";
 import { MAX_GRID_CELLS, type ObjectiveMetric } from "../../api/types";
 import { strategyName } from "../../components/describe";
 import { fmtDurationExact, fmtInt } from "../../components/fmt";
+import { runLabelText, useDemoTitles } from "../../components/labels";
 import { BasisLegend, Empty, ErrorBox, MoreInfo, Notice, Spinner, useAsync } from "../../components/ui";
 import { GatedButton } from "../../shell/access";
 import { useHealth } from "../../shell/health";
@@ -74,6 +75,7 @@ export default function SweepFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const detailed = useDetail() === "detailed";
+  const demoTitles = useDemoTitles();
 
   const parsedX = useMemo(() => parseAxis(xDraft, "X"), [xDraft]);
   const parsedY = useMemo(() => parseAxis(yDraft, "Y"), [yDraft]);
@@ -157,7 +159,7 @@ export default function SweepFormPage() {
                 {baseId !== "" && !list.some((r) => r.run_id === baseId) ? <option value={baseId}>{baseId} (not among the listed runs)</option> : null}
                 {list.map((r) => (
                   <option key={r.run_id} value={r.run_id}>
-                    {r.label === null || r.label === "" ? strategyName(r.strategy_kind) : r.label} {"\u00b7"} {r.dataset.id}
+                    {r.label === null || r.label === "" ? strategyName(r.strategy_kind) : runLabelText(r.label, demoTitles)} {"\u00b7"} {r.dataset.id}
                     {detailed ? ` \u00b7 ${r.run_id}` : ""}
                   </option>
                 ))}

@@ -395,7 +395,7 @@ export default function LatencyLabPage() {
         <Spinner label="Resolving the experiment's stored runs" />
       ) : (
         <Empty>
-          Choose at least two runs with Add run, or open one of the canonical experiments from the{' '}
+          Choose at least two runs with Add run, or open a ready-made one from{' '}
           <Link to={paths.overview()}>All experiments</Link>.
         </Empty>
       );

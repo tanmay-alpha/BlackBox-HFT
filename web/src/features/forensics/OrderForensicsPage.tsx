@@ -120,7 +120,7 @@ function OrderForensics({ runId, orderId }: { runId: string; orderId: number }) 
       className="btn btn-primary"
       to={paths.bookRun(runId, { t: data ? data.order.decision_ts : null, order: orderId })}
     >
-      Open in Order Book Replay
+      Watch this order in the replay
     </Link>
   );
   const runLinks = <RunContextLinks runId={runId} omit={["overview", "replay"]} />;

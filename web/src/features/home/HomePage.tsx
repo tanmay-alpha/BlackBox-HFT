@@ -230,7 +230,7 @@ const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
   {
     icon: History,
     title: 'Replay the market',
-    text: 'Real-looking market data plays back one event at a time: every order placed, changed or traded in the order book.',
+    text: 'Generated market data plays back one event at a time: every change in the amount waiting at each price, and every trade.',
   },
   {
     icon: Timer,

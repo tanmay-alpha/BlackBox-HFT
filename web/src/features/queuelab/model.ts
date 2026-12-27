@@ -22,7 +22,7 @@ export type EvidenceClass = 'reconstructed' | 'estimated' | 'decision' | 'counte
 export const EVIDENCE_LABEL: Record<EvidenceClass, string> = {
   reconstructed: 'Reconstructed state',
   estimated: 'Estimated queue position',
-  decision: 'Modelled decision',
+  decision: 'Modeled decision',
   counterfactual: 'Counterfactual shadow fill',
   derived: 'Derived metric',
 };

@@ -133,7 +133,7 @@ function RunPicker({
       ) : null}
       {list.length === 0 ? (
         <p className="dim">
-          This workspace has no stored runs yet. <Link to={paths.strategy()}>Run a simulation in the Strategy Lab</Link>, or
+          This workspace has no stored runs yet. <Link to={paths.strategy()}>Run a simulation</Link>, or
           paste the ids of two runs you can open.
         </p>
       ) : null}

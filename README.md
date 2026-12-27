@@ -31,7 +31,7 @@ cannot place an order; simulated orders do not affect historical prices ([docs/L
 Rebuild record: [docs/rebuild/](docs/rebuild/) (start with [FINAL_REVIEW.md](docs/rebuild/FINAL_REVIEW.md)).
 
 **Live system.** Console: **https://blackbox-hft.vercel.app** · API:
-**https://blackbox-hft-api.onrender.com/api/v1** (OpenAPI at `/api/v1/openapi.json`). Anonymous
+`https://blackbox-hft-api.onrender.com/api/v1` ([OpenAPI](https://blackbox-hft-api.onrender.com/api/v1/openapi.json)). Anonymous
 visitors get the read-only demo workspace; experiments are submitted as background jobs with an
 API key and run on the hosted worker. Everything hosted is synthetic data on free tiers (cold
 start ~1 minute after idle). Architecture and limits: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md),

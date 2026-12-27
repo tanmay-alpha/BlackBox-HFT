@@ -123,11 +123,11 @@ function RunOverview({ runId }: { runId: string }) {
           <Link className="btn" to={paths.runs()}>← All results</Link>
           {/* Downloads and rarer actions behind one disclosure. */}
           <details className="ws-more">
-            <summary title="Downloads, sweep from this run, open in the Strategy Lab, reload">More actions</summary>
+            <summary title="Downloads, sweep from this run, new simulation from this run, reload">More actions</summary>
             <div className="ws-more-body">
               <DownloadButtons runId={runId} disabled={!run.data} />
               {run.data ? <Link className="btn" to={paths.sweepForm(runId)}>Sweep from this run</Link> : null}
-              {run.data ? <Link className="btn" to={paths.strategy({ from: runId })}>Open in Strategy Lab</Link> : null}
+              {run.data ? <Link className="btn" to={paths.strategy({ from: runId })}>New simulation from this run</Link> : null}
               <button type="button" onClick={run.reload} disabled={run.loading}>Reload run</button>
             </div>
           </details>
