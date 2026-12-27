@@ -290,8 +290,8 @@ export function fmtShare(x: number | null): string {
 
 // ----- chart axes -----------------------------------------------------------------------------
 
-/** Upper bound of one axis-label character's width in px (11 px monospace, `--text-2xs`). */
-const AXIS_CHAR_PX = 7;
+/** Upper bound of one axis-label character's width in px (12 px monospace, `--text-2xs`). */
+const AXIS_CHAR_PX = 7.5;
 
 /** Left plot margin that fits the widest value label plus its 6 px gap (at least 40 px). */
 export function axisLeftMargin(labels: readonly string[]): number {

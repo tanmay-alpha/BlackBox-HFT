@@ -34,7 +34,7 @@ const TABLE_KEYS: [string, string][] = [
 ];
 
 const CHART_KEYS: [string, string][] = [
-  ['Space', 'Play / pause replay (Order Book Lab)'],
+  ['Space', 'Play / pause the market replay'],
   ['Left / Right', 'Previous / next event; Shift: x10'],
   ['+ / -', 'Zoom in / out around the cursor'],
   ['0', 'Reset the view'],

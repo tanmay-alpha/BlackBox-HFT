@@ -26,7 +26,7 @@ export const DATA_CLASS_MEANING: Record<DataClass, string> = {
 };
 
 export const NOT_CALIBRATED =
-  'Not calibrated to real markets: synthetic data, modelled queue position, latency and fills. No value here is a forecast, an expected return or an annualised figure.';
+  'Not calibrated to real markets: synthetic data, modeled queue position, latency and fills. No value here is a forecast, an expected return or an annualised figure.';
 
 export interface MetricDef {
   key: string;
@@ -47,7 +47,7 @@ export const METRICS: MetricDef[] = [
   { key: 'maker_fill_share', label: 'Maker share of fills', fmt: fixed(4) },
   { key: 'mean_abs_position', label: 'Mean absolute inventory', fmt: fixed(5) },
   { key: 'time_to_fill_p50_ns', label: 'Time to first fill, median (filled orders)', fmt: (v) => `${(v / 1e6).toFixed(3)} ms` },
-  { key: 'modeled_queue_at_entry_mean', label: 'Modelled queue ahead at entry, mean', fmt: fixed(3) },
+  { key: 'modeled_queue_at_entry_mean', label: 'Modeled queue ahead at entry, mean', fmt: fixed(3) },
 ];
 
 export function metricDef(key: string): MetricDef {

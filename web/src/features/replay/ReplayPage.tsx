@@ -407,7 +407,7 @@ export default function ReplayPage() {
             All datasets
           </Link>
           <Link className="btn" to={paths.strategy({ dataset: datasetId })}>
-            Open in Strategy Lab
+            Run a simulation on this data
           </Link>
         </div>
       </details>

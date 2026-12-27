@@ -1992,6 +1992,12 @@
   .sb-simple .sb-note {
     padding: 0 var(--sp-2);
   }
+
+  /* The simulation notice wraps onto a second line instead of being cut off. */
+  .sb-simple .sb-note {
+    line-height: 16px;
+    white-space: normal;
+  }
 }
 
 /* Touch: the chip keeps its compact look inside an invisible 44 px frame; the status bar's

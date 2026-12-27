@@ -60,7 +60,7 @@ const EVIDENCE: Record<EvidenceClass, { label: string; kind: BadgeKind; meaning:
     meaning: 'Book and FIFO queue state rebuilt by replaying the source messages in order.',
   },
   modelled_decision: {
-    label: 'Modelled decision',
+    label: 'Modeled decision',
     kind: 'modeled',
     meaning: 'What the simulated strategy decided under the configured latency and queue model.',
   },
@@ -616,7 +616,7 @@ function FeeInvestigation({ view, study, stored, onRetry }: { view: View<FeeEffe
       related={() => <RelatedDemo stored={stored} demoId="gross_vs_net" />}
       limitation={
         <>
-          Gross is the same simulated fills before fees, not a separately simulated zero-fee run. Fills are modelled on synthetic data; a session
+          Gross is the same simulated fills before fees, not a separately simulated zero-fee run. Fills are modeled on synthetic data; a session
           total, not a return or a forecast.
         </>
       }

@@ -17,7 +17,7 @@ export function SyntheticBadges() {
         Synthetic
       </Badge>
       <Badge kind="modeled" title="Queue position, latency and fills are simulated model outputs">
-        Modelled
+        Modeled
       </Badge>
       <Badge kind="warn" title={NOT_CALIBRATED}>
         Not calibrated to real markets

@@ -177,7 +177,7 @@ export function CancelDelaySection({ study, pick }: { study: StudyResult; pick: 
         {(list) => list.map((d) => <DeltaTable key={d.key} d={d} pick={pick} testId="study-cancel-delta" />)}
       </ViewOr>
       <p className="note">
-        A slower cancel leaves resting orders in the modelled queue longer. Order entry and response stay at the baseline 1 ms; only
+        A slower cancel leaves resting orders in the modeled queue longer. Order entry and response stay at the baseline 1 ms; only
         the cancel-entry latency changes (its config representation changes with it, see the cell&apos;s controlled differences).
       </p>
     </Section>

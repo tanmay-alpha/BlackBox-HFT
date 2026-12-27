@@ -222,7 +222,7 @@ function QueueTab() {
   return (
     <div className="col system-body">
       <p>
-        The job table of this workspace is in the <Link to={paths.sim({ state: 'all' })}>Simulation Workbench</Link>.
+        This workspace&apos;s jobs are listed under <Link to={paths.sim({ state: 'all' })}>Jobs &amp; sweeps</Link>.
       </p>
       <Panel title="Queue (all workspaces)">
         {!isAdmin ? <AdminOnly what="The queue summary" /> : null}

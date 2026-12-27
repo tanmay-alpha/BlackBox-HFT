@@ -93,7 +93,7 @@ export function ValidationTab({ summary }: { summary: MarketSummary }) {
         </Panel>
         {checks.length === 0 ? (
           <Notice tag="No checks" tone="error">
-            The artifact carries no quality checks, so the reconstruction cannot be judged.
+            The artefact carries no quality checks, so the reconstruction cannot be judged.
           </Notice>
         ) : (
           <Panel

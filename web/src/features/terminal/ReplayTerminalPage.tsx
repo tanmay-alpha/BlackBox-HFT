@@ -659,7 +659,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
   );
 
   useInspector(
-    selectedOrder === null ? 'Order Book Lab \u00b7 with run' : `Order #${selectedOrder}`,
+    selectedOrder === null ? 'Replay the market \u00b7 with run' : `Order #${selectedOrder}`,
     selectedOrder === null ? (
       <div className="col prose">
         <p>{LEAD}</p>
@@ -1189,7 +1189,7 @@ function Terminal({ run, ds }: { run: RunDetail; ds: DatasetManifest }) {
         <div className="book-panes">
           {phone ? (
             <PaneTabs<PhoneTab>
-              label="Order Book Replay panes"
+              label="Market replay panes"
               active={phoneTab}
               onChange={setPhoneTab}
               tabs={[

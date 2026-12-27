@@ -165,7 +165,7 @@ function RecentResults({ runs, titles }: { runs: Run[]; titles: ReadonlyMap<stri
   if (runs.length === 0) {
     return (
       <p className="muted">
-        No results yet. Open an experiment above or set up a run in the <Link to={paths.strategy()}>Strategy Lab</Link>.
+        No results yet. Open an experiment above or <Link to={paths.strategy()}>run a simulation</Link>.
       </p>
     );
   }
@@ -180,7 +180,7 @@ function RecentResults({ runs, titles }: { runs: Run[]; titles: ReadonlyMap<stri
                 {strategyName(r.strategy_kind)} every {fmtDuration(r.interval_ns)} {'\u00b7'} {r.dataset.id}
                 <span className="detail-only">
                   {' '}
-                  {'\u00b7'} <HashText hash={r.run_id} /> {'\u00b7'} {fmtNsUtc(r.created_at_ns, 0)} UTC
+                  {'\u00b7'} <HashText hash={r.run_id} /> {'\u00b7'} {fmtNsUtc(r.created_at_ns, 0)}
                 </span>
               </span>
             </span>
