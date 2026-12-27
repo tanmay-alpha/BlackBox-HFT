@@ -89,8 +89,9 @@ Keyed production journey (final run): job `01a2a84c-87da-72d1-804b-3ea1965129ef`
 ## Screenshots
 
 - Production after: `img/p12-prod-{home,experiment,replay,results,run,lab,home-390}.webp`.
-- Production before: `img/p3-before-*` and the review's `img/p12-review-prod-*`.
-- Per-area candidate shots: `img/p12-{home,explore,lab,replay,runs,insights,research,datasys,foundation}-*`.
+- Production before: the review's `img/p12-review-prod-*`.
+- Per-area candidate shots `p12-{home,explore,lab,replay,runs,insights,research,datasys,foundation}-*` are in the Git
+  history: [`docs/rebuild/img/` at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img).
 
 ## Known limits
 

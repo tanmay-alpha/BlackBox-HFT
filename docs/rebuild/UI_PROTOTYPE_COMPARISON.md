@@ -196,9 +196,8 @@ Responses are uncompressed (`encodedBodySize == decodedBodySize`), so server gzi
 - `review-B-1440-landing.webp`
 - `review-B-1440-50ms.webp`
 - `review-B-1440-step2.webp`
-- `review-B-1440-jump-order0.webp`
 - `review-B-1440-assumptions.webp`
-- `review-B-1440-top.webp`, `review-B-1440-first-divergence.webp`
+- `review-B-1440-first-divergence.webp`
 - `review-B-1280-top.webp`, `review-B-1280-first-divergence.webp`
 - `review-B-768-top.webp`, `review-B-768-first-divergence.webp`, `review-B-768-first-divergence-after-scroll.webp`, `review-B-768-jump-blank-band.webp`
 - `review-B-390-top.webp`, `review-B-390-step2.webp`, `review-B-390-first-divergence.webp`, `review-B-390-assumptions.webp`

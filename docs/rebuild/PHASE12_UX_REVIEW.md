@@ -3,7 +3,7 @@
 Reviewer: UxReview (an independent agent). Date: 2026-12-24.
 Candidate: `http://localhost:5190` (Vite dev server with a local API and demo data), integrated at `89d8a62`.
 Production (old design): `https://blackbox-hft.vercel.app`, loaded 5 times.
-Method: headless Chromium. I walked the app as a first-time, non-specialist visitor at 1440×900 and 390×844 (DPR 2, touch), in Simple mode unless a step says otherwise. I signed in with the agent key and took the Strategy Lab as far as its review step; I did not submit a job. I checked Detailed mode on the run page and on the experiment page. Screenshots are in `img/p12-review-*.webp`.
+Method: headless Chromium. I walked the app as a first-time, non-specialist visitor at 1440×900 and 390×844 (DPR 2, touch), in Simple mode unless a step says otherwise. I signed in with the agent key and took the Strategy Lab as far as its review step; I did not submit a job. I checked Detailed mode on the run page and on the experiment page. Screenshots are in `img/p12-review-*.webp`; the tables below cite them without the `p12-review-` prefix. Captures that no finding cites are in the Git history, in [`docs/rebuild/img/` at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img).
 
 ## Verdict
 
