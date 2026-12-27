@@ -6,7 +6,7 @@ explains simulated orders. It has no exchange connectivity or trading credential
 ## Hosted v1 security
 
 The current console at https://blackbox-hft.vercel.app uses the live
-https://blackbox-hft-api.onrender.com/api/v1 API. Anonymous access is read-only in the synthetic
+`https://blackbox-hft-api.onrender.com/api/v1` API. Anonymous access is read-only in the synthetic
 demo workspace; mutations require hashed, scoped, pepper-tagged API keys. Workspaces scope reads
 and mutations; experiments enter a leased Postgres queue with runtime budgets and cancellation.
 Run bundles use filesystem storage locally and private Vercel Blob storage when hosted, with

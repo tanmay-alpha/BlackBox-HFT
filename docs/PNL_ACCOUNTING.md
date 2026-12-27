@@ -211,7 +211,7 @@ parameter unless the arithmetic proves it. The one case it can prove: when two r
 identical in time, price, quantity and maker/taker side, only fees differ (no pair differs in
 timing or recorded history, and only `execution.fees.*` paths differ), then `Δnet = −Δfees` exactly
 (test `compare::tests::fee_only_difference_has_checked_exact_arithmetic`). Fee-only pairs are
-classed `same_fills_different_fees`, never `identical` ([API.md](API.md#comparison-semantics)).
+classed `same_fills_different_fees`, never `identical`.
 
 Measured: `maker_baseline` (2 bp maker fee) against `maker_rebate` (−1 bp) on the Tardis sample,
 runs `6e84d8b06ed6b959` and `9891fe2628409dca`: 1,569 decisions identical and 305 classed
