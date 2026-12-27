@@ -5,7 +5,7 @@ Measured 2026-11-14 in headless Chromium against the Vite dev server (`localhost
 
 Below 960 px: the rail is a **Menu** button opening a labelled section list (modal `<dialog>`: focus trapped, Esc closes, focus returns); the inspector is a full-screen dismissible sheet; the status bar wraps (build, clock and access mode hidden — on System status and the top bar); tables scroll inside their own container with a sticky row-header column.
 
-Screenshots: `docs/rebuild/img/responsive-<route>-<width>.webp`.
+Screenshots: `docs/rebuild/img/responsive-forensics-run-orders-0-<width>.webp`. The other routes' captures are in the Git history, in [`docs/rebuild/img/` at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img), under the slugs below.
 
 | Route | 1440×900 | 768×1024 | 390×844 | Screenshot slug |
 |---|---|---|---|---|

@@ -8,7 +8,7 @@ Date: 2026-11-15 · Reviewer: P3ReviewOpus. I did not build the candidate. Build
 | Browser | managed Chromium, DPR 1.25 at desktop sizes, DPR 2 with touch at phone sizes | same |
 | Page loads | about 12 | about 28 |
 
-Screenshots: `img/p3-review-{prod,candidate}-{explore,replay,lab,order,risk}-{1440,1024,768,390,360}.webp`. The previous reviewer captured these, and I checked them against the live pages. Four are new from this review: `img/p3-review-candidate-{explore-lifecycle,lab-invalid,lab-submitted,risk-run}-1440.webp`.
+Screenshots: `img/p3-review-{prod,candidate}-{explore,replay,lab,order,risk}-{1440,390}.webp`; the 1024, 768 and 360 px captures are in the [Git history at `000a1ed`](https://github.com/tanmay-alpha/BlackBox-HFT/tree/000a1ed86a5dfc499dc089fe5541dc0d44404a52/docs/rebuild/img). The previous reviewer captured these, and I checked them against the live pages. Four are new from this review: `img/p3-review-candidate-{explore-lifecycle,lab-invalid,lab-submitted,risk-run}-1440.webp`.
 
 ## Verdict: **ACCEPT** (fix D1–D3 before promoting to production)
 
