@@ -59,9 +59,8 @@ The gate scripts live in `scripts/ci/` and run locally from the repository root 
 The gates:
 
 - **cargo-deny** (`deny.toml`, SEC-21, SEC-24): *advisories*: the RustSec database, ignoring only the
-  accepted zip 6 and bincode advisories documented in [SECURITY.md](SECURITY.md) (the `audit` job's
-  `libsqlite3-sys` ignore is unnecessary here: cargo-deny resolves real features, where that crate
-  never appears); *licences*: MIT, Apache-2.0 (incl. LLVM exception), BSD-2/3, ISC, Zlib,
+  accepted zip 6, bincode and chrono advisories documented in [SECURITY.md](SECURITY.md), the same
+  list as the `audit` job; *licences*: MIT, Apache-2.0 (incl. LLVM exception), BSD-2/3, ISC, Zlib,
   Unicode-3.0, CDLA-Permissive-2.0, MIT-0 and bzip2-1.0.6 only; *bans*: `openssl`/`openssl-sys`
   and the code-execution crates `libloading` (allowed only under `clang-sys`, a build-time
   dependency of `bindgen`), `wasmtime`, `wasmer`, `pyo3`, `rhai`, `mlua`, `deno_core`; *sources*:
